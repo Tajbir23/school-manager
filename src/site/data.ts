@@ -57,12 +57,21 @@ const cachedTeachers = unstable_cache(
   { tags: [SITE_TAG], revalidate: 3600 },
 );
 
+/**
+ * Without DATABASE_URL (e.g. `npm run dev` before Vercel is set up) the website simply shows
+ * school/config.json. The database is then never touched: a throw inside unstable_cache is
+ * logged by Next.js itself.
+ */
+function hasDb(): boolean {
+  return !!process.env.DATABASE_URL;
+}
+
 function logError(what: string, err: unknown) {
-  // Without DATABASE_URL the website simply shows the build's own school details.
-  if (process.env.DATABASE_URL) console.error(`[site] ${what}:`, err);
+  console.error(`[site] ${what}:`, err);
 }
 
 export async function getSite(): Promise<SiteData> {
+  if (!hasDb()) return fallback();
   try {
     const data = await cachedSite();
     return data ? { ...data, live: true } : fallback();
@@ -73,6 +82,7 @@ export async function getSite(): Promise<SiteData> {
 }
 
 export async function getNotices(): Promise<PublicNotice[]> {
+  if (!hasDb()) return [];
   try {
     return await cachedNotices();
   } catch (err) {
@@ -82,6 +92,7 @@ export async function getNotices(): Promise<PublicNotice[]> {
 }
 
 export async function getTeachers(): Promise<PublicTeacher[]> {
+  if (!hasDb()) return [];
   try {
     return await cachedTeachers();
   } catch (err) {
@@ -92,6 +103,7 @@ export async function getTeachers(): Promise<PublicTeacher[]> {
 
 /** Not cached: each lookup reads the current marks. */
 export async function findResult(q: ResultQuery): Promise<ResultLookup | { status: "error" }> {
+  if (!hasDb()) return { status: "not-found" };
   try {
     const { db, accountId } = await account();
     if (!accountId) return { status: "not-found" };
