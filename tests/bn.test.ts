@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageOn, bnDate, bnDigits, bnMonth, daysInMonth, enDigits, groupNumber, isISODate, monthRange, parseNumber, taka, takaInWords } from "@/lib/bn";
+import { ageOn, bnDate, bnDigits, bnMonth, daysInMonth, enDigits, groupNumber, isISODate, monthRange, nameInitial, parseNumber, taka, takaInWords } from "@/lib/bn";
 
 describe("Bangla number helpers", () => {
   it("converts digits both ways", () => {
@@ -57,5 +57,29 @@ describe("Bangla number helpers", () => {
     expect(monthRange("2026-03", "2026-01")).toEqual([]);
     expect(ageOn("2015-06-10", "2026-06-09")).toBe(10);
     expect(ageOn("2015-06-10", "2026-06-10")).toBe(11);
+  });
+});
+
+describe("nameInitial", () => {
+  it("skips titles so people do not all get the same letter", () => {
+    expect(nameInitial("মোঃ রফিকুল ইসলাম")).toBe("র");
+    expect(nameInitial("মো: রফিকুল ইসলাম")).toBe("র");
+    expect(nameInitial("মোসাঃ সালমা খাতুন")).toBe("সা");
+    expect(nameInitial("ড. মুহাম্মদ ইউনূস")).toBe("ই");
+    expect(nameInitial("Md. Karim")).toBe("K");
+    expect(nameInitial("md karim")).toBe("K");
+  });
+
+  it("does not cut a title out of a real name", () => {
+    expect(nameInitial("মিসবাহ উদ্দিন")).toBe("মি");
+    expect(nameInitial("মোহাম্মদ")).toBe("মো");
+    expect(nameInitial("Drew Smith")).toBe("D");
+  });
+
+  it("keeps vowel signs and conjuncts whole", () => {
+    expect(nameInitial("শ্রাবণী দাস")).toBe("শ্রা");
+    expect(nameInitial("ক্ষমা রায়")).toBe("ক্ষ");
+    expect(nameInitial("  আয়েশা ")).toBe("আ");
+    expect(nameInitial("")).toBe("?");
   });
 });

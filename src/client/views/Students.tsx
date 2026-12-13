@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { bnDigits, compareText } from "@/lib/bn";
+import { bnDigits, compareText, nameInitial } from "@/lib/bn";
 import type { Student } from "@/lib/types";
 import { useApp } from "../context";
 import { classOptions, sectionOptions, sortStudents, useClasses, useClassMap, useTable } from "../hooks";
@@ -166,7 +166,7 @@ export function Avatar({ s, size = "h-9 w-9" }: { s: Pick<Student, "photo" | "na
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={s.photo} alt="" className={`${size} rounded-full border border-line object-cover`} />;
   }
-  return <span className={`${size} flex items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800`}>{(s.name || "?").slice(0, 1)}</span>;
+  return <span className={`${size} flex items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800`}>{nameInitial(s.name)}</span>;
 }
 
 /** Year-end promotion: move selected students of one class to the next class / session. */

@@ -1,0 +1,38 @@
+/*
+ * Bangla digits (০–৯) from Noto Sans Bengali, cut down to just those ten characters (about 1.7 KB a weight).
+ * Hind Siliguri draws ১ as a small curl in weights 400–600, so digits come from here and letters from
+ * Hind Siliguri. Licence: SIL Open Font License 1.1 (OFL.txt). Made from @fontsource/noto-sans-bengali 5.3.1 with
+ *   pyftsubset noto-sans-bengali-bengali-<weight>-normal.woff2 --unicodes=U+09E6-09EF --flavor=woff2
+ */
+@font-face {
+  font-family: "SM Bangla Digits";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./bn-digits-400.woff2) format("woff2");
+  unicode-range: U+09E6-09EF;
+}
+@font-face {
+  font-family: "SM Bangla Digits";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(./bn-digits-500.woff2) format("woff2");
+  unicode-range: U+09E6-09EF;
+}
+@font-face {
+  font-family: "SM Bangla Digits";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(./bn-digits-600.woff2) format("woff2");
+  unicode-range: U+09E6-09EF;
+}
+@font-face {
+  font-family: "SM Bangla Digits";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(./bn-digits-700.woff2) format("woff2");
+  unicode-range: U+09E6-09EF;
+}

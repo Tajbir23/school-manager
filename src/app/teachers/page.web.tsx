@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { nameInitial } from "@/lib/bn";
 import { PageTitle, SiteFooter, SiteHeader } from "@/site/Chrome";
 import { getSite, getTeachers } from "@/site/data";
 
@@ -26,7 +27,7 @@ export default async function TeachersPage() {
                   <img src={`/media/staff/${encodeURIComponent(t.id)}?v=${t.photoVersion}`} alt={t.name} width={112} height={112} loading="lazy" className="h-24 w-24 rounded-full border border-line object-cover md:h-28 md:w-28" />
                 ) : (
                   <span aria-hidden className="flex h-24 w-24 items-center justify-center rounded-full border border-line bg-brand-50 text-3xl font-bold text-brand-700 md:h-28 md:w-28">
-                    {t.name.trim().charAt(0)}
+                    {nameInitial(t.name)}
                   </span>
                 )}
                 <p className="mt-3 font-semibold leading-snug text-brand-900">{t.name}</p>

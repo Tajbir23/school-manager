@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
+  --font-sans: "SM Bangla Digits", "Hind Siliguri", "Noto Sans Bengali", "Nirmala UI", system-ui, sans-serif;
   --color-brand-50: #eef7f2;
   --color-brand-100: #d6ecdf;
   --color-brand-200: #acd8c0;

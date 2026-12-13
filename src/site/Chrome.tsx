@@ -50,8 +50,8 @@ export function SiteHeader({ site, active }: { site: SiteData; active?: SitePage
           </Link>
         </div>
       </div>
-      <nav className="sticky top-0 z-20 border-b-4 border-accent-500 bg-brand-800 shadow-sm">
-        <div className="mx-auto flex max-w-6xl gap-0.5 overflow-x-auto px-2 text-sm">
+      <nav className="z-20 border-b-4 sm:sticky sm:top-0 border-accent-500 bg-brand-800 shadow-sm">
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-0.5 px-2 text-sm max-sm:justify-center">
           {navItems(site).map((n) => (
             <Link
               key={n.key}

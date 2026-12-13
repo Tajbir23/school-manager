@@ -130,7 +130,7 @@ function Marksheet({ site, r }: { site: SiteData; r: PublicResult }) {
             ["ফলাফল", r.failed ? "অকৃতকার্য" : "উত্তীর্ণ"],
             ["মেধাস্থান", r.failed ? "—" : `${bnDigits(r.position)} / ${bnDigits(r.outOf)}`],
           ].map(([k, v]) => (
-            <div key={k} className={`rounded border p-3 ${k === "ফলাফল" ? (r.failed ? "border-accent-500 bg-[#fdecea]" : "border-brand-400 bg-brand-50") : "border-line"}`}>
+            <div key={k} className={`rounded border p-3 max-sm:last:col-span-2 ${k === "ফলাফল" ? (r.failed ? "border-accent-500 bg-[#fdecea]" : "border-brand-400 bg-brand-50") : "border-line"}`}>
               <p className="text-xs text-muted">{k}</p>
               <p className="text-lg font-bold text-brand-950">{v}</p>
             </div>
@@ -138,7 +138,7 @@ function Marksheet({ site, r }: { site: SiteData; r: PublicResult }) {
         </div>
 
         <div className="mt-6 flex flex-wrap items-end justify-between gap-4 text-xs text-muted">
-          <table className="tbl tbl-bordered !w-auto text-[11px]">
+          <table className="tbl tbl-bordered text-[11px] max-sm:table-fixed sm:!w-auto max-sm:[&_td]:px-0.5 max-sm:[&_th]:px-1">
             <tbody>
               <tr>
                 <th>নম্বর</th>

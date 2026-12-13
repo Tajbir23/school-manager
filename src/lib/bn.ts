@@ -174,3 +174,24 @@ export function ageOn(dobISO: string, onISO = todayISO()): number | null {
 export function compareText(a: string, b: string): number {
   return (a ?? "").localeCompare(b ?? "", "bn");
 }
+
+/** Titles written before a name (মোঃ, মোসাঃ, Md., ড. …). Ones without a final dot or ঃ need a space after them. */
+const NAME_TITLES =
+  /^(?:(?:মোঃ|মো:|মো\.|মোসাঃ|মোছাঃ|মোসাম্মৎ|মোসা\.|ডঃ|ডাঃ|ড\.|ডা\.|md\.|mst\.|mrs\.|mr\.|ms\.|dr\.)\s*|(?:মোহাম্মদ|মুহাম্মদ|মোহাম্মাদ|মিসেস|মিস|জনাব|বেগম|প্রফেসর|অধ্যাপক|শ্রীমতী|শ্রী|md|mohammad|muhammad|mst|mrs|mr|ms|dr)\s+)+/iu;
+
+const graphemes = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter("bn", { granularity: "grapheme" }) : null;
+
+/**
+ * The letter shown in place of a photo: the first letter of the name itself, skipping titles such as
+ * "মোঃ" (otherwise most people would get the same "ম"), with its vowel sign or conjunct kept whole.
+ */
+export function nameInitial(name: string): string {
+  const full = (name ?? "").trim();
+  const rest = full.replace(NAME_TITLES, "").trim() || full;
+  if (!rest) return "?";
+  const parts = graphemes ? [...graphemes.segment(rest)].map((s) => s.segment) : [...rest];
+  let first = parts[0];
+  // Older segmenters split a conjunct after the hasanta (শ্ + রা); keep it as one letter (শ্রা).
+  for (let i = 1; first.endsWith("\u09CD") && i < parts.length; i++) first += parts[i];
+  return first.toUpperCase();
+}

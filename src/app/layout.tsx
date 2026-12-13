@@ -3,6 +3,7 @@ import "@fontsource/hind-siliguri/400.css";
 import "@fontsource/hind-siliguri/500.css";
 import "@fontsource/hind-siliguri/600.css";
 import "@fontsource/hind-siliguri/700.css";
+import "./fonts/bn-digits.css";
 import "./globals.css";
 import { SOFTWARE_NAME_EN } from "@/lib/constants";
 import { SCHOOL, SCHOOL_LOGO } from "@/lib/school";
