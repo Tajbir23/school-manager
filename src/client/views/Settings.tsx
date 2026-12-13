@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { bnDigits, parseNumber, todayISO } from "@/lib/bn";
 import { APP_NAME, APP_VERSION, BUILD_TARGET, SOFTWARE_NAME } from "@/lib/constants";
 import type { School } from "@/lib/types";
+import { connectDevice } from "../autoconnect";
 import { eraseLocalData, exportBackup, importBackup, parseBackup } from "../backup";
-import { cloudDisconnect, cloudSchoolLogin, getApiUrl, getCloud, setApiUrl, type CloudAccount } from "../cloud";
+import { cloudDisconnect, getApiUrl, getCloud, setApiUrl, type CloudAccount } from "../cloud";
 import { useApp } from "../context";
 import { useSchool, useSyncState } from "../hooks";
 import { compressImage } from "../image";
@@ -171,11 +172,10 @@ function CloudTab() {
     setBusy(true);
     try {
       if (BUILD_TARGET === "app") await setApiUrl(apiUrl);
-      const acc = await cloudSchoolLogin(username, password, { claim: true, schoolName: school?.name || "" });
+      const acc = await connectDevice(username, password, school?.name || "");
       setCloud(acc);
       setPasswordValue("");
       toast("সার্ভারের সাথে যুক্ত হয়েছে — সিঙ্ক শুরু হচ্ছে");
-      void getSyncEngine().syncNow().catch(() => undefined);
     } catch (err) {
       toast(errorText(err), "error");
     } finally {
@@ -184,7 +184,7 @@ function CloudTab() {
   }
 
   async function disconnect() {
-    if (!(await confirm({ title: "সার্ভার থেকে বিচ্ছিন্ন করবেন?", message: "এই ডিভাইসের ডাটা মুছবে না, শুধু সার্ভারে ব্যাকআপ ও অন্য ডিভাইসের সাথে মিল বন্ধ হবে। সার্ভারে থাকা ডাটাও মুছবে না। পরের লগইনে আবার নিজে থেকে যুক্ত হবে।", confirmLabel: "বিচ্ছিন্ন করুন", danger: true }))) return;
+    if (!(await confirm({ title: "সার্ভার থেকে বিচ্ছিন্ন করবেন?", message: "এই ডিভাইসের ডাটা মুছবে না, শুধু সার্ভারে ব্যাকআপ ও অন্য ডিভাইসের সাথে মিল বন্ধ হবে। সার্ভারে থাকা ডাটাও মুছবে না। পরে পাসওয়ার্ড দিয়ে বা পরের লগইনে আবার যুক্ত করা যাবে।", confirmLabel: "বিচ্ছিন্ন করুন", danger: true }))) return;
     await cloudDisconnect();
     setCloud(null);
     void getSyncEngine().syncNow().catch(() => undefined);

@@ -7,8 +7,10 @@ import { useSyncState } from "../hooks";
 import { href } from "../router";
 
 export interface CloudLink {
-  /** Cloud backup is on for this device. */
+  /** This device sends its data to the server, and the server accepts it. */
   linked: boolean;
+  /** It was connected, but the server no longer accepts it (password changed or server reset). */
+  rejected: boolean;
   /** Cloud server (= the school's website) address. */
   url: string;
 }
@@ -19,8 +21,9 @@ export function useCloudLink(): CloudLink | null {
   const [link, setLink] = useState<CloudLink | null>(null);
   useEffect(() => {
     let alive = true;
+    const rejected = sync.status === "auth";
     void Promise.all([getApiUrl(), getCloud()]).then(([url, cloud]) => {
-      if (alive) setLink({ url, linked: !!cloud });
+      if (alive) setLink({ url, linked: !!cloud && !rejected, rejected: !!cloud && rejected });
     });
     return () => {
       alive = false;

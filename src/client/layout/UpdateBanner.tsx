@@ -94,6 +94,7 @@ export function UpdateBanner() {
   return null;
 }
 
-function Bar({ children }: { children: React.ReactNode }) {
+/** The yellow notice bar under the top bar. */
+export function Bar({ children }: { children: React.ReactNode }) {
   return <div className="no-print flex flex-wrap items-center gap-3 border-b border-gold-500/40 bg-[#fff8e1] px-4 py-2 text-sm text-[#5c4300]">{children}</div>;
 }

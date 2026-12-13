@@ -11,6 +11,7 @@ import { isAndroid } from "../platform";
 import { href, useRoute } from "../router";
 import { cn, Empty, Loading } from "../ui";
 import { SyncBadge } from "./SyncBadge";
+import { ConnectBanner } from "./ConnectBanner";
 import { UpdateBanner } from "./UpdateBanner";
 
 /** Permission needed to open a page (any one of a list); null = every signed-in user. */
@@ -159,6 +160,7 @@ export function Shell() {
           </button>
         </header>
         <UpdateBanner />
+        <ConnectBanner />
         <main className="w-full max-w-[1400px] flex-1 p-3 md:p-6 print:max-w-none print:p-0">
           <Suspense fallback={<Loading />}>
             {!View ? (
