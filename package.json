@@ -1,7 +1,7 @@
 {
   "name": "school-manager-bd",
   "productName": "School Manager",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "private": true,
   "description": "বাংলাদেশের স্কুলের জন্য অফলাইন-ফার্স্ট স্কুল ম্যানেজমেন্ট সফটওয়্যার (Website + Android + Desktop)",
   "license": "MIT",
