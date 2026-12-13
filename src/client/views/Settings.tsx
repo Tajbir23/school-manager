@@ -5,7 +5,7 @@ import { bnDigits, parseNumber, todayISO } from "@/lib/bn";
 import { APP_NAME, APP_VERSION, BUILD_TARGET, SOFTWARE_NAME } from "@/lib/constants";
 import type { School } from "@/lib/types";
 import { eraseLocalData, exportBackup, importBackup, parseBackup } from "../backup";
-import { cloudChangePassword, cloudDisconnect, cloudLogin, cloudRegister, getApiUrl, getCloud, setApiUrl, type CloudAccount } from "../cloud";
+import { cloudDisconnect, cloudSchoolLogin, getApiUrl, getCloud, setApiUrl, type CloudAccount } from "../cloud";
 import { useApp } from "../context";
 import { useSchool, useSyncState } from "../hooks";
 import { compressImage } from "../image";
@@ -13,7 +13,7 @@ import { desktop, isAndroid, platformName, saveTextFile, type DesktopUpdateStatu
 import { save } from "../repo";
 import { href, setQuery, useRoute } from "../router";
 import { getSyncEngine } from "../sync";
-import { Button, Card, Field, Input, Loading, Modal, PageHeader, Tabs, Textarea, errorText, useUi } from "../ui";
+import { Button, Card, Field, Input, Loading, PageHeader, Tabs, Textarea, errorText, useUi } from "../ui";
 import { checkAndroidUpdate } from "../updater";
 
 type Tab = "school" | "cloud" | "backup" | "about";
@@ -154,14 +154,12 @@ function SchoolForm({ initial }: { initial: Partial<School> }) {
 function CloudTab() {
   const sync = useSyncState();
   const { toast, confirm } = useUi();
-  const { school } = useApp();
+  const { school, user } = useApp();
   const [cloud, setCloud] = useState<CloudAccount | null | undefined>(undefined);
-  const [mode, setMode] = useState<"register" | "login">("register");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState(user.username);
   const [password, setPasswordValue] = useState("");
   const [apiUrl, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pw, setPw] = useState<{ cur: string; next: string } | null>(null);
 
   useEffect(() => {
     void getCloud().then(setCloud);
@@ -173,10 +171,10 @@ function CloudTab() {
     setBusy(true);
     try {
       if (BUILD_TARGET === "app") await setApiUrl(apiUrl);
-      const acc = mode === "register" ? await cloudRegister(email, password, school?.name || "School") : await cloudLogin(email, password);
+      const acc = await cloudSchoolLogin(username, password, { claim: true, schoolName: school?.name || "" });
       setCloud(acc);
       setPasswordValue("");
-      toast("ক্লাউড ব্যাকআপ চালু হয়েছে — সিঙ্ক শুরু হচ্ছে");
+      toast("সার্ভারের সাথে যুক্ত হয়েছে — সিঙ্ক শুরু হচ্ছে");
       void getSyncEngine().syncNow().catch(() => undefined);
     } catch (err) {
       toast(errorText(err), "error");
@@ -186,32 +184,21 @@ function CloudTab() {
   }
 
   async function disconnect() {
-    if (!(await confirm({ title: "ক্লাউড ব্যাকআপ বন্ধ করবেন?", message: "এই ডিভাইসের ডাটা মুছবে না, শুধু ক্লাউডে ব্যাকআপ বন্ধ হবে। ক্লাউডে থাকা ডাটাও মুছবে না।", confirmLabel: "বন্ধ করুন", danger: true }))) return;
+    if (!(await confirm({ title: "সার্ভার থেকে বিচ্ছিন্ন করবেন?", message: "এই ডিভাইসের ডাটা মুছবে না, শুধু সার্ভারে ব্যাকআপ ও অন্য ডিভাইসের সাথে মিল বন্ধ হবে। সার্ভারে থাকা ডাটাও মুছবে না। পরের লগইনে আবার নিজে থেকে যুক্ত হবে।", confirmLabel: "বিচ্ছিন্ন করুন", danger: true }))) return;
     await cloudDisconnect();
     setCloud(null);
     void getSyncEngine().syncNow().catch(() => undefined);
-  }
-
-  async function changeCloudPassword() {
-    if (!pw) return;
-    try {
-      await cloudChangePassword(pw.cur, pw.next);
-      setPw(null);
-      toast("ক্লাউড পাসওয়ার্ড পরিবর্তন হয়েছে");
-    } catch (err) {
-      toast(errorText(err), "error");
-    }
   }
 
   if (cloud === undefined) return <Loading />;
 
   const statusText: Record<string, string> = {
     disabled: "বন্ধ",
-    idle: "চালু — সব ডাটা ব্যাকআপ আছে",
+    idle: "চালু — সব ডাটা সার্ভারে ব্যাকআপ আছে",
     syncing: "সিঙ্ক হচ্ছে…",
-    offline: "ইন্টারনেট নেই — নেট এলে স্বয়ংক্রিয়ভাবে ব্যাকআপ হবে",
+    offline: "সার্ভারে পৌঁছানো যাচ্ছে না — নেট এলে স্বয়ংক্রিয়ভাবে ব্যাকআপ হবে",
     error: "সমস্যা হয়েছে, কিছুক্ষণ পর আবার চেষ্টা হবে",
-    auth: "লগইনের মেয়াদ শেষ — আবার সংযুক্ত করুন",
+    auth: "সার্ভার এই ডিভাইসকে আর চিনছে না — আবার যুক্ত করুন",
   };
 
   return (
@@ -219,13 +206,13 @@ function CloudTab() {
       <Card title="অবস্থা">
         <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-sm">
           <dt className="text-muted">ক্লাউড ব্যাকআপ</dt>
-          <dd className="font-medium">{cloud ? statusText[sync.status] ?? sync.status : "বন্ধ (শুধু এই ডিভাইসে সংরক্ষিত)"}</dd>
+          <dd className="font-medium">{cloud ? statusText[sync.status] ?? sync.status : "যুক্ত নয় (শুধু এই ডিভাইসে সংরক্ষিত)"}</dd>
+          <dt className="text-muted">সার্ভার</dt>
+          <dd className="break-all">{cloud?.apiUrl || apiUrl || "ঠিকানা দেওয়া নেই"}</dd>
           {cloud && (
             <>
-              <dt className="text-muted">অ্যাকাউন্ট</dt>
+              <dt className="text-muted">যুক্ত করেছেন</dt>
               <dd>{cloud.email}</dd>
-              <dt className="text-muted">সার্ভার</dt>
-              <dd className="break-all">{cloud.apiUrl}</dd>
             </>
           )}
           <dt className="text-muted">শেষ ব্যাকআপ</dt>
@@ -244,75 +231,38 @@ function CloudTab() {
             <Button variant="primary" busy={sync.status === "syncing"} onClick={() => void getSyncEngine().syncNow().catch((err: unknown) => toast(errorText(err), "error"))}>
               এখনই সিঙ্ক করুন
             </Button>
-            <Button onClick={() => setPw({ cur: "", next: "" })}>ক্লাউড পাসওয়ার্ড বদলান</Button>
             <Button variant="danger" onClick={() => void disconnect()}>
-              বন্ধ করুন
+              বিচ্ছিন্ন করুন
             </Button>
           </div>
         )}
         <p className="mt-4 text-xs text-muted">
-          সব কাজ আগে এই ডিভাইসের লোকাল ডাটাবেসে সংরক্ষিত হয়, তাই ইন্টারনেট ছাড়াও সফটওয়্যার চলে। ক্লাউড ব্যাকআপ চালু থাকলে ইন্টারনেট পাওয়া মাত্র পরিবর্তনগুলো স্বয়ংক্রিয়ভাবে ক্লাউডে চলে যায় এবং একই অ্যাকাউন্টে যুক্ত অন্য কম্পিউটার/মোবাইলে চলে আসে।
+          সব কাজ আগে এই ডিভাইসের লোকাল ডাটাবেসে সংরক্ষিত হয়, তাই ইন্টারনেট ছাড়াও সফটওয়্যার চলে। ইন্টারনেট পাওয়া মাত্র পরিবর্তনগুলো স্কুলের সার্ভারে (যেখানে ওয়েবসাইট চলে) চলে যায়, আর সার্ভারে যুক্ত অন্য কম্পিউটার/মোবাইলে চলে আসে। লগইনের সময় একই ইউজারনেম-পাসওয়ার্ড দিয়ে ডিভাইস নিজে থেকেই সার্ভারে যুক্ত হয়।
         </p>
       </Card>
       {(!cloud || sync.status === "auth") && (
-        <Card title={cloud ? "আবার লগইন করুন" : "ক্লাউড ব্যাকআপ চালু করুন"}>
-          {!cloud && (
-            <Tabs
-              value={mode}
-              onChange={setMode}
-              items={[
-                { value: "register", label: "নতুন অ্যাকাউন্ট" },
-                { value: "login", label: "আগের অ্যাকাউন্ট" },
-              ]}
-            />
-          )}
+        <Card title="সার্ভারের সাথে যুক্ত করুন">
           <form onSubmit={connect} className="grid gap-3">
             {BUILD_TARGET === "app" && (
-              <Field label="সার্ভারের ঠিকানা" hint="আপনার ওয়েবসাইটের ঠিকানা">
+              <Field label="সার্ভারের ঠিকানা" hint="স্কুলের ওয়েবসাইটের ঠিকানা, যেমন https://school.example.com">
                 <Input value={apiUrl} onChange={(e) => setUrl(e.target.value)} placeholder="https://" autoCapitalize="none" inputMode="url" />
               </Field>
             )}
-            <Field label="ইমেইল">
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoCapitalize="none" />
+            <Field label="ইউজারনেম" hint="স্কুলের সফটওয়্যারের যেকোনো ইউজার">
+              <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoCapitalize="none" autoComplete="username" />
             </Field>
-            <Field label="পাসওয়ার্ড" hint={mode === "register" && !cloud ? "কমপক্ষে ৮ অক্ষর — ভালো করে মনে রাখুন" : undefined}>
-              <Input type="password" value={password} onChange={(e) => setPasswordValue(e.target.value)} required autoComplete={mode === "register" ? "new-password" : "current-password"} />
+            <Field label="পাসওয়ার্ড">
+              <Input type="password" value={password} onChange={(e) => setPasswordValue(e.target.value)} required autoComplete="current-password" />
             </Field>
             <div>
               <Button type="submit" variant="primary" busy={busy}>
-                {mode === "register" && !cloud ? "অ্যাকাউন্ট খুলুন ও চালু করুন" : "লগইন করুন"}
+                যুক্ত করুন
               </Button>
             </div>
           </form>
-          {cloud && sync.status === "auth" && (
-            <p className="mt-2 text-xs text-muted">একই ইমেইল ({cloud.email}) দিয়ে লগইন করুন।</p>
-          )}
+          <p className="mt-3 text-xs text-muted">সার্ভার নতুন হলে প্রথমবার যুক্ত করা স্কুলটিই সেই সার্ভারের স্কুল হয়ে যায়।</p>
         </Card>
       )}
-      <Modal
-        open={!!pw}
-        title="ক্লাউড পাসওয়ার্ড পরিবর্তন"
-        onClose={() => setPw(null)}
-        footer={
-          <>
-            <Button onClick={() => setPw(null)}>বাতিল</Button>
-            <Button variant="primary" onClick={() => void changeCloudPassword()}>
-              পরিবর্তন
-            </Button>
-          </>
-        }
-      >
-        {pw && (
-          <div className="grid gap-3">
-            <Field label="বর্তমান পাসওয়ার্ড">
-              <Input type="password" value={pw.cur} onChange={(e) => setPw({ ...pw, cur: e.target.value })} />
-            </Field>
-            <Field label="নতুন পাসওয়ার্ড" hint="কমপক্ষে ৮ অক্ষর">
-              <Input type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            </Field>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

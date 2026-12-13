@@ -1,5 +1,7 @@
 import "server-only";
+import { join } from "node:path";
 import { Pool } from "pg";
+import { dataDir, isServerless } from "./datadir";
 import { migrate, type Database, type Queryable } from "./schema";
 
 declare global {
@@ -38,11 +40,12 @@ function createPgDatabase(pool: Pool): Database {
 export class ServerConfigError extends Error {}
 
 /**
- * Where the website and cloud backup keep their data: Postgres from DATABASE_URL, or, only under
- * `npm run dev`, a built-in local database (see devdb.ts).
+ * Where the website and the apps' cloud backup keep their data: Postgres from DATABASE_URL, or the
+ * built-in database in the server's own data folder (VPS, or `npm run dev` on a PC). Serverless
+ * hosts (Vercel) have no lasting disk, so there DATABASE_URL is required.
  */
 export function hasDatabase(): boolean {
-  return !!process.env.DATABASE_URL || process.env.NODE_ENV === "development";
+  return !!process.env.DATABASE_URL || !isServerless();
 }
 
 /** Shared database handle (one per server instance) with migrations applied once. */
@@ -72,9 +75,8 @@ async function openDatabase(): Promise<Database> {
     }
     return db;
   }
-  if (process.env.NODE_ENV === "development") {
-    const { openDevDatabase } = await import("./devdb");
-    return openDevDatabase();
-  }
-  throw new ServerConfigError("DATABASE_URL সেট করা নেই");
+  if (isServerless()) throw new ServerConfigError("DATABASE_URL সেট করা নেই");
+  const dir = process.env.DATABASE_DIR?.trim() || join(/*turbopackIgnore: true*/ dataDir(), process.env.NODE_ENV === "development" ? "dev-db" : "db");
+  const { openLocalDatabase } = await import("./localdb");
+  return openLocalDatabase(dir);
 }

@@ -51,3 +51,41 @@ export function handle(fn: (req: Request) => Promise<Response>) {
     }
   };
 }
+
+/* ---------------------- Wrong-password attempts per address ---------------------- */
+
+const FAIL_WINDOW_MS = 10 * 60_000;
+const MAX_FAILURES = 20;
+const failures = new Map<string, { count: number; until: number }>();
+
+/**
+ * The caller's address as the nearest proxy saw it. X-Real-IP is set by nginx (and Vercel) and cannot be
+ * forged through it; in X-Forwarded-For only the last entry was added by the proxy, the rest come from the client.
+ */
+function clientAddress(req: Request): string {
+  return req.headers.get("x-real-ip")?.trim() || req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "local";
+}
+
+/**
+ * Runs a login attempt, refusing an address after too many wrong passwords in a short time so
+ * passwords cannot be guessed endlessly.
+ */
+export async function limitLoginAttempts<T>(req: Request, attempt: () => Promise<T>): Promise<T> {
+  const key = clientAddress(req);
+  const now = Date.now();
+  const entry = failures.get(key);
+  if (entry && entry.until > now && entry.count >= MAX_FAILURES) throw new AuthError("অনেকবার ভুল পাসওয়ার্ড দেওয়া হয়েছে — ১০ মিনিট পর আবার চেষ্টা করুন", 429);
+  try {
+    const result = await attempt();
+    failures.delete(key);
+    return result;
+  } catch (err) {
+    if (err instanceof AuthError && err.status === 401) {
+      const live = entry && entry.until > now ? entry : { count: 0, until: now + FAIL_WINDOW_MS };
+      live.count++;
+      failures.set(key, live);
+      if (failures.size > 10_000) for (const [k, v] of failures) if (v.until <= now) failures.delete(k);
+    }
+    throw err;
+  }
+}

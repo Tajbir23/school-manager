@@ -20,12 +20,14 @@
     "desktop:dist": "node scripts/desktop.mjs dist",
     "android:apk": "node scripts/android-build.mjs",
     "android:debug": "node scripts/android-build.mjs --debug",
-    "android:keystore": "node scripts/android-keystore.mjs"
+    "android:keystore": "node scripts/android-keystore.mjs",
+    "reset-password": "node scripts/reset-password.mjs"
   },
   "dependencies": {
     "@capacitor/android": "9.2.0",
     "@capacitor/app": "9.0.2",
     "@capacitor/core": "9.2.0",
+    "@electric-sql/pglite": "0.6.3",
     "@fontsource/hind-siliguri": "5.3.1",
     "dexie": "4.4.7",
     "dexie-react-hooks": "4.4.0",
@@ -37,7 +39,6 @@
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.0",
-    "@electric-sql/pglite": "0.6.3",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^24",
     "@types/pg": "^8",

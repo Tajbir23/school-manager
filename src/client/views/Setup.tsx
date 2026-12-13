@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { APP_NAME, APP_TAGLINE, BUILD_TARGET, DEFAULT_API_URL } from "@/lib/constants";
 import { SCHOOL, SCHOOL_LOGO } from "@/lib/school";
-import { cloudLogin, getApiUrl, setApiUrl } from "../cloud";
+import { autoConnect } from "../autoconnect";
+import { cloudSchoolLogin, getApiUrl, setApiUrl } from "../cloud";
 import { getDb } from "../db";
 import { setupSchool } from "../seed";
 import { getSyncEngine } from "../sync";
@@ -26,7 +27,7 @@ export default function Setup({ onDone }: { onDone: (adminId: string) => void })
           onChange={setTab}
           items={[
             { value: "new", label: "নতুন স্কুল চালু করুন" },
-            { value: "restore", label: "আগের ডাটা ক্লাউড থেকে আনুন" },
+            { value: "restore", label: "আগের ডাটা সার্ভার থেকে আনুন" },
           ]}
         />
         {tab === "new" ? <NewSchool onDone={onDone} /> : <Restore />}
@@ -48,6 +49,8 @@ function NewSchool({ onDone }: { onDone: (id: string) => void }) {
     setBusy(true);
     try {
       const id = await setupSchool(f);
+      // Connect to the school's server (when reachable) so the data and website stay in step.
+      void autoConnect(f.username, f.password, f.schoolName);
       onDone(id);
     } catch (err) {
       setError(errorText(err));
@@ -102,7 +105,7 @@ function NewSchool({ onDone }: { onDone: (id: string) => void }) {
 function Restore() {
   const sync = useSyncState();
   const [apiUrl, setUrl] = useState("");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -119,10 +122,10 @@ function Restore() {
     setInfo("");
     try {
       if (BUILD_TARGET === "app" && !DEFAULT_API_URL) await setApiUrl(apiUrl);
-      await cloudLogin(email, password);
+      await cloudSchoolLogin(username, password);
       await getSyncEngine().syncNow();
       const users = await getDb().users.filter((u) => !u.deleted).count();
-      if (users === 0) setInfo("ক্লাউডে এই অ্যাকাউন্টে কোনো ডাটা পাওয়া যায়নি। 'নতুন স্কুল চালু করুন' থেকে সেটআপ করুন — ডাটা এই অ্যাকাউন্টে ব্যাকআপ হবে।");
+      if (users === 0) setInfo("সার্ভারে এখনো কোনো ডাটা পাওয়া যায়নি। 'নতুন স্কুল চালু করুন' থেকে সেটআপ করুন — ডাটা এই সার্ভারে ব্যাকআপ হবে।");
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -132,16 +135,16 @@ function Restore() {
 
   return (
     <form onSubmit={submit} className="card p-5">
-      <h2 className="mb-1 text-lg">ক্লাউড থেকে রিস্টোর</h2>
-      <p className="mb-4 text-sm text-muted">অন্য কম্পিউটার/মোবাইলে আগে থেকে ব্যবহার করে থাকলে ক্লাউড ব্যাকআপ অ্যাকাউন্টে লগইন করুন — সব ডাটা এই ডিভাইসে চলে আসবে। এর জন্য ইন্টারনেট লাগবে।</p>
+      <h2 className="mb-1 text-lg">সার্ভার থেকে ডাটা আনুন</h2>
+      <p className="mb-4 text-sm text-muted">স্কুলের সফটওয়্যার অন্য কম্পিউটার/মোবাইলে আগে থেকে চললে স্কুলের যেকোনো ইউজারের ইউজারনেম ও পাসওয়ার্ড দিন — সব ডাটা এই ডিভাইসে চলে আসবে, তারপর একই ইউজারনেম-পাসওয়ার্ডে লগইন করবেন। এর জন্য ইন্টারনেট লাগবে।</p>
       <div className="grid gap-3">
         {BUILD_TARGET === "app" && !DEFAULT_API_URL && (
           <Field label="সার্ভারের ঠিকানা" hint="আপনার ওয়েবসাইটের ঠিকানা, যেমন https://school.example.com">
             <Input value={apiUrl} onChange={(e) => setUrl(e.target.value)} placeholder="https://" inputMode="url" autoCapitalize="none" />
           </Field>
         )}
-        <Field label="ইমেইল" required>
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoCapitalize="none" />
+        <Field label="ইউজারনেম" required>
+          <Input value={username} onChange={(e) => setUsername(e.target.value)} required autoCapitalize="none" autoComplete="username" />
         </Field>
         <Field label="পাসওয়ার্ড" required>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />

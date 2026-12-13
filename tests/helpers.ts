@@ -1,1 +1,1 @@
-export { pgliteDatabase } from "@/server/devdb";
+export { pgliteDatabase } from "@/server/localdb";

@@ -4,9 +4,9 @@ import { useState } from "react";
 import { APP_NAME, APP_VERSION, SOFTWARE_NAME } from "@/lib/constants";
 import { SCHOOL_LOGO } from "@/lib/school";
 import type { School, User } from "@/lib/types";
-import { findUser, login, setPassword } from "../auth";
-import { apiRequest, getCloud } from "../cloud";
-import { Button, Field, Input, Modal, errorText, useUi } from "../ui";
+import { login } from "../auth";
+import { autoConnect } from "../autoconnect";
+import { Button, Field, Input, Modal, errorText } from "../ui";
 
 export default function Login({ school, onLogin }: { school: School | null; onLogin: (u: User) => void }) {
   const [username, setUsername] = useState("");
@@ -20,7 +20,10 @@ export default function Login({ school, onLogin }: { school: School | null; onLo
     setBusy(true);
     setError("");
     try {
-      onLogin(await login(username, password));
+      const user = await login(username, password);
+      // Same login connects this device to the school's server (quietly skipped when offline).
+      void autoConnect(username, password, school?.name ?? "");
+      onLogin(user);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -61,65 +64,21 @@ export default function Login({ school, onLogin }: { school: School | null; onLo
   );
 }
 
-/** Reset a local password by proving ownership of the cloud account. */
+/** How to get back in after forgetting a password. */
 function ForgotPassword({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { toast } = useUi();
-  const [email, setEmail] = useState("");
-  const [cloudPass, setCloudPass] = useState("");
-  const [username, setUsername] = useState("");
-  const [newPass, setNewPass] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function submit() {
-    setBusy(true);
-    setError("");
-    try {
-      const cloud = await getCloud();
-      if (!cloud) throw new Error("ক্লাউড ব্যাকআপ চালু না থাকায় এখানে পাসওয়ার্ড রিসেট করা যাবে না। অন্য অ্যাডমিনকে দিয়ে রিসেট করান।");
-      if (email.trim().toLowerCase() !== cloud.email) throw new Error("এই ডিভাইসের সাথে যুক্ত ক্লাউড ইমেইল মেলেনি");
-      await apiRequest(cloud.apiUrl, "/api/auth/login", { method: "POST", body: { email, password: cloudPass } });
-      const user = await findUser(username);
-      if (!user) throw new Error("এই ইউজারনেম পাওয়া যায়নি");
-      await setPassword(user.id, newPass);
-      toast("পাসওয়ার্ড পরিবর্তন হয়েছে, এখন লগইন করুন");
-      onClose();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <Modal
-      open={open}
-      title="পাসওয়ার্ড রিসেট"
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>বাতিল</Button>
-          <Button variant="primary" busy={busy} onClick={() => void submit()}>
-            রিসেট করুন
-          </Button>
-        </>
-      }
-    >
-      <p className="mb-3 text-sm text-muted">ক্লাউড ব্যাকআপ অ্যাকাউন্টের ইমেইল ও পাসওয়ার্ড দিয়ে যাচাই করে যেকোনো ইউজারের পাসওয়ার্ড নতুন করে দিতে পারবেন (ইন্টারনেট লাগবে)।</p>
-      <div className="grid gap-3">
-        <Field label="ক্লাউড ইমেইল">
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="ক্লাউড পাসওয়ার্ড">
-          <Input type="password" value={cloudPass} onChange={(e) => setCloudPass(e.target.value)} />
-        </Field>
-        <Field label="যে ইউজারের পাসওয়ার্ড বদলাবেন">
-          <Input value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" />
-        </Field>
-        <Field label="নতুন পাসওয়ার্ড">
-          <Input type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} />
-        </Field>
-        {error && <p className="text-sm text-accent-600">{error}</p>}
+    <Modal open={open} title="পাসওয়ার্ড ভুলে গেছেন?" onClose={onClose} footer={<Button onClick={onClose}>ঠিক আছে</Button>}>
+      <div className="space-y-3 text-sm">
+        <p>
+          <strong>অন্য একজন অ্যাডমিন</strong> নিজের অ্যাকাউন্টে লগইন করে <strong>ইউজার ও ভূমিকা</strong> পাতা থেকে আপনাকে নতুন পাসওয়ার্ড দিতে পারবেন।
+        </p>
+        <p>
+          <strong>একমাত্র অ্যাডমিন হলে:</strong> যে কম্পিউটার/VPS-এ স্কুলের সার্ভার চলে, সেখানে প্রজেক্ট ফোল্ডারে এই কমান্ড চালান:
+        </p>
+        <pre className="rounded bg-brand-50 px-3 py-2 font-mono text-xs">npm run reset-password -- admin</pre>
+        <p className="text-muted">
+          (admin-এর জায়গায় আপনার ইউজারনেম।) নতুন পাসওয়ার্ড কিছুক্ষণের মধ্যে সার্ভারে যুক্ত সব ডিভাইসে চলে আসবে, তারপর সেটা দিয়ে লগইন করুন। এর জন্য ডিভাইসটি সার্ভারের সাথে যুক্ত থাকতে হবে।
+        </p>
       </div>
     </Modal>
   );

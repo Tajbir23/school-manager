@@ -38,13 +38,13 @@ export function WebsiteCloudHint({ link, what }: { link: CloudLink | null; what:
   if (!link || link.linked) return null;
   return (
     <div role="status" className="no-print mb-4 rounded border border-gold-500/60 bg-[#fdf6e3] p-3 text-sm">
-      <strong>{what} এখনো ওয়েবসাইটে যাবে না।</strong> ওয়েবসাইট তথ্য নেয় ক্লাউড সার্ভার থেকে, কিন্তু এই ডিভাইসে ক্লাউড ব্যাকআপ চালু নেই, তাই সব তথ্য শুধু এখানেই আছে।{" "}
+      <strong>{what} এখনো ওয়েবসাইটে যাবে না।</strong> ওয়েবসাইট তথ্য নেয় স্কুলের সার্ভার থেকে, কিন্তু এই ডিভাইস এখনো সার্ভারের সাথে যুক্ত নয়, তাই সব তথ্য শুধু এখানেই আছে।{" "}
       {can("settings") ? (
         <>
-          <a href={href("/settings", { tab: "cloud" })}>সেটিংস → ক্লাউড ব্যাকআপ</a> থেকে চালু করুন।
+          <a href={href("/settings", { tab: "cloud" })}>সেটিংস → ক্লাউড ব্যাকআপ</a> থেকে ইউজারনেম-পাসওয়ার্ড দিয়ে যুক্ত করুন।
         </>
       ) : (
-        "অ্যাডমিনকে ক্লাউড ব্যাকআপ চালু করতে বলুন।"
+        "অ্যাডমিনকে সার্ভারের সাথে যুক্ত করতে বলুন।"
       )}
     </div>
   );

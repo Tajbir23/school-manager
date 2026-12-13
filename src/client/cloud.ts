@@ -81,7 +81,7 @@ interface AuthResponse {
   account: { id: string; email: string; schoolName: string };
 }
 
-async function connect(path: string, body: Record<string, string>): Promise<CloudAccount> {
+async function connect(path: string, body: Record<string, unknown>): Promise<CloudAccount> {
   const apiUrl = await getApiUrl();
   const res = await apiRequest<AuthResponse>(apiUrl, path, { method: "POST", body });
   const prev = await getCloud();
@@ -98,18 +98,12 @@ async function connect(path: string, body: Record<string, string>): Promise<Clou
   return account;
 }
 
-export function cloudRegister(email: string, password: string, schoolName: string) {
-  return connect("/api/auth/register", { email, password, schoolName });
-}
-
-export function cloudLogin(email: string, password: string) {
-  return connect("/api/auth/login", { email, password });
-}
-
-export async function cloudChangePassword(currentPassword: string, newPassword: string) {
-  const cloud = await getCloud();
-  if (!cloud) throw new ApiError("ক্লাউড সংযুক্ত নেই", 400);
-  await apiRequest(cloud.apiUrl, "/api/auth/password", { method: "POST", token: cloud.token, body: { currentPassword, newPassword } });
+/**
+ * Connects this device to the school's server with the school's own username and password (the
+ * same login as the app). With `claim`, the first login on an empty server connects it to this school.
+ */
+export function cloudSchoolLogin(username: string, password: string, opts: { claim?: boolean; schoolName?: string } = {}) {
+  return connect("/api/auth/school", { username, password, claim: !!opts.claim, schoolName: opts.schoolName ?? "" });
 }
 
 /** Marks everything as unsent and forgets the pull cursor (used when the account changes). */
