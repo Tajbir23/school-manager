@@ -1,7 +1,8 @@
-import { enDigits, parseNumber } from "@/lib/bn";
+import { enDigits, isISODate, parseNumber } from "@/lib/bn";
+import { isPostKind, POST_LIMITS, postExcerpt } from "@/lib/posts";
 import { buildExamResults } from "@/lib/results";
 import { siteContent } from "@/lib/site";
-import type { ClassRoom, Exam, Marks, Notice, School, SiteContent, Staff, Student, Subject } from "@/lib/types";
+import type { ClassRoom, Exam, Marks, Notice, Post, PostImage, PostKind, School, SiteContent, Staff, Student, Subject } from "@/lib/types";
 import type { Queryable } from "./schema";
 
 /*
@@ -82,6 +83,8 @@ export interface PublicSite {
   site: SiteContent;
   stats: { students: number; teachers: number; classes: number };
   notices: PublicNotice[];
+  /** The newest programmes, events and blog posts (empty when they are hidden). */
+  posts: PublicPostCard[];
   exams: PublicExam[];
   classes: PublicClass[];
 }
@@ -96,7 +99,7 @@ export async function loadPublicSite(db: Queryable, accountId: string, noticeLim
   const school = await loadSchool(db, accountId);
   if (!school) return null;
   const site = siteContent(school);
-  const [counts, notices, exams, classes] = await Promise.all([
+  const [counts, notices, exams, classes, posts] = await Promise.all([
     db.query<{ students: string | number; teachers: string | number; classes: string | number }>(
       `SELECT
          count(*) FILTER (WHERE tbl = 'students' AND data->>'status' = 'active') AS students,
@@ -108,6 +111,7 @@ export async function loadPublicSite(db: Queryable, accountId: string, noticeLim
     loadNotices(db, accountId, noticeLimit),
     records<Exam>(db, accountId, "exams", `AND data->>'published' = 'true'`),
     records<ClassRoom>(db, accountId, "classes"),
+    site.showPosts ? loadPosts(db, accountId, 3) : Promise.resolve([]),
   ]);
   const c = counts.rows[0];
   const version = (dataUrl: unknown, updatedAt: number) => (typeof dataUrl === "string" && dataUrl.startsWith("data:image/") ? String(updatedAt) : "");
@@ -128,6 +132,7 @@ export async function loadPublicSite(db: Queryable, accountId: string, noticeLim
     site: { ...site, headPhoto: "" },
     stats: { students: Number(c?.students ?? 0), teachers: Number(c?.teachers ?? 0), classes: Number(c?.classes ?? 0) },
     notices,
+    posts,
     exams: exams
       .slice()
       .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || text(b.startDate, 10).localeCompare(text(a.startDate, 10)))
@@ -180,8 +185,117 @@ export async function loadTeachers(db: Queryable, accountId: string): Promise<Pu
     .sort((a, b) => Number(isHead(b.designation)) - Number(isHead(a.designation)) || a.name.localeCompare(b.name, "bn"));
 }
 
-/** A stored image (data URL) that the website may show: the logo, the head's photo or a teacher's photo. */
-export async function loadImage(db: Queryable, accountId: string, kind: string, id: string): Promise<string | null> {
+/* ------------------------------ Programmes, events and blog ------------------------------ */
+
+export interface PublicPostImage {
+  id: string;
+  caption: string;
+  /** Cache-busting version for /media/post/<id>. */
+  version: string;
+}
+
+export interface PublicPostCard {
+  id: string;
+  kind: PostKind;
+  title: string;
+  excerpt: string;
+  date: string;
+  eventDate: string;
+  eventTime: string;
+  place: string;
+  author: string;
+  cover: PublicPostImage | null;
+  imageCount: number;
+}
+
+export interface PublicPost extends PublicPostCard {
+  summary: string;
+  body: string;
+  images: PublicPostImage[];
+}
+
+const postDate = (v: unknown) => (isISODate(v) ? v : "");
+
+function postImageRefs(p: Stored<Post>): { id: string; caption: string }[] {
+  if (!Array.isArray(p.images)) return [];
+  return p.images
+    .filter((x): x is { id: string; caption: string } => !!x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string")
+    .slice(0, POST_LIMITS.images)
+    .map((x) => ({ id: x.id, caption: text(x.caption, POST_LIMITS.caption) }));
+}
+
+/** Versions of the pictures that reached the server and belong to the post (without loading the pictures). */
+async function imageVersions(db: Queryable, accountId: string, ids: string[]): Promise<Map<string, { postId: string; version: string }>> {
+  if (ids.length === 0) return new Map();
+  const res = await db.query<{ id: string; post_id: string | null; updated_at: string | number }>(
+    `SELECT id, data->>'postId' AS post_id, updated_at FROM records WHERE account_id = $1 AND tbl = 'postImages' AND NOT deleted AND id = ANY($2::text[])`,
+    [accountId, ids],
+  );
+  return new Map(res.rows.map((r) => [r.id, { postId: r.post_id ?? "", version: String(r.updated_at) }]));
+}
+
+function toCard(p: Stored<Post>, images: PublicPostImage[]): PublicPostCard {
+  const body = text(p.body, POST_LIMITS.body);
+  return {
+    id: p.id,
+    kind: isPostKind(p.kind) ? p.kind : "blog",
+    title: text(p.title, POST_LIMITS.title),
+    excerpt: postExcerpt(text(p.summary, POST_LIMITS.summary), body),
+    date: postDate(p.date),
+    eventDate: postDate(p.eventDate),
+    eventTime: text(p.eventTime, 100),
+    place: text(p.place, 200),
+    author: text(p.author, 200),
+    cover: images[0] ?? null,
+    imageCount: images.length,
+  };
+}
+
+async function withImages(db: Queryable, accountId: string, posts: Stored<Post>[]): Promise<PublicPostImage[][]> {
+  const refs = posts.map(postImageRefs);
+  const versions = await imageVersions(db, accountId, [...new Set(refs.flat().map((r) => r.id))]);
+  return refs.map((list, i) =>
+    list.flatMap((r) => {
+      const v = versions.get(r.id);
+      return v && v.postId === posts[i].id ? [{ id: r.id, caption: r.caption, version: v.version }] : [];
+    }),
+  );
+}
+
+/** Published programmes, events and blog posts, newest first. */
+export async function loadPosts(db: Queryable, accountId: string, limit = 500): Promise<PublicPostCard[]> {
+  const res = await db.query<RecordRow>(
+    `SELECT id, data, updated_at FROM records
+     WHERE account_id = $1 AND tbl = 'posts' AND NOT deleted AND data->>'published' = 'true'
+     ORDER BY data->>'date' DESC NULLS LAST, updated_at DESC
+     LIMIT $2`,
+    [accountId, Math.max(1, Math.min(1000, Math.trunc(limit)))],
+  );
+  const posts = res.rows.map((r) => toRecord<Post>(r)).filter((p) => text(p.title).trim());
+  const images = await withImages(db, accountId, posts);
+  return posts.map((p, i) => toCard(p, images[i]));
+}
+
+/** One published post with all its pictures, or null. */
+export async function loadPost(db: Queryable, accountId: string, id: string): Promise<PublicPost | null> {
+  if (!id || id.length > 120) return null;
+  const [p] = await records<Post>(db, accountId, "posts", `AND id = $3 AND data->>'published' = 'true'`, [id]);
+  if (!p || !text(p.title).trim()) return null;
+  const [images] = await withImages(db, accountId, [p]);
+  return { ...toCard(p, images), summary: text(p.summary, POST_LIMITS.summary), body: text(p.body, POST_LIMITS.body), images };
+}
+
+/** A picture of a published post ("thumb" = the small version). */
+async function loadPostImage(db: Queryable, accountId: string, id: string, variant: "full" | "thumb"): Promise<string | null> {
+  const [img] = await records<PostImage>(db, accountId, "postImages", "AND id = $3", [id]);
+  if (!img || typeof img.postId !== "string") return null;
+  const [post] = await records<Post>(db, accountId, "posts", `AND id = $3 AND data->>'published' = 'true'`, [img.postId]);
+  if (!post || !postImageRefs(post).some((r) => r.id === id)) return null;
+  return (variant === "thumb" && img.thumb) || img.data || null;
+}
+
+/** A stored image (data URL) that the website may show: the logo, the head's photo, a teacher's photo or a post's picture. */
+export async function loadImage(db: Queryable, accountId: string, kind: string, id: string, variant: "full" | "thumb" = "full"): Promise<string | null> {
   if (kind === "school") {
     const school = await loadSchool(db, accountId);
     if (!school) return null;
@@ -195,6 +309,11 @@ export async function loadImage(db: Queryable, accountId: string, kind: string, 
     const [s] = await records<Staff>(db, accountId, "staff", "AND id = $3", [id]);
     if (!s || s.status !== "active" || s.kind !== "teacher") return null;
     return s.photo || null;
+  }
+  if (kind === "post") {
+    const school = await loadSchool(db, accountId);
+    if (!school || !siteContent(school).showPosts) return null;
+    return loadPostImage(db, accountId, id, variant);
   }
   return null;
 }

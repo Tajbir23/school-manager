@@ -30,6 +30,7 @@ export function createDb(name = DB_NAME): SchoolDB {
     meta: "key",
   });
   db.version(2).stores({ roles: "id, dirty" });
+  db.version(3).stores({ posts: "id, dirty", postImages: "id, postId, dirty" });
   return db;
 }
 

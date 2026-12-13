@@ -3,12 +3,13 @@ import { bnDigits } from "@/lib/bn";
 import { SOFTWARE_NAME } from "@/lib/constants";
 import { logoUrl, type SiteData } from "./data";
 
-export type SitePage = "home" | "notices" | "teachers" | "result";
+export type SitePage = "home" | "notices" | "posts" | "teachers" | "result";
 
 function navItems(site: SiteData) {
   return [
     { key: "home", href: "/", label: "প্রথম পাতা", show: true },
     { key: "notices", href: "/notices", label: "নোটিশ বোর্ড", show: site.site.showNotices },
+    { key: "posts", href: "/posts", label: "কার্যক্রম", show: site.site.showPosts },
     { key: "teachers", href: "/teachers", label: "শিক্ষকমণ্ডলী", show: site.site.showTeachers },
     { key: "result", href: "/result", label: "ফলাফল", show: site.site.showResults },
     { key: "contact", href: "/#contact", label: "যোগাযোগ", show: true },

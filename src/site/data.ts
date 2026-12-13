@@ -3,7 +3,22 @@ import { unstable_cache } from "next/cache";
 import { DEFAULT_SITE } from "@/lib/site";
 import { SCHOOL } from "@/lib/school";
 import { getDb, hasDatabase } from "@/server/db";
-import { loadNotices, loadPublicSite, loadTeachers, lookupResult, publicAccountId, type PublicNotice, type PublicSite, type PublicTeacher, type ResultLookup, type ResultQuery } from "@/server/public";
+import {
+  loadNotices,
+  loadPost,
+  loadPosts,
+  loadPublicSite,
+  loadTeachers,
+  lookupResult,
+  publicAccountId,
+  type PublicNotice,
+  type PublicPost,
+  type PublicPostCard,
+  type PublicSite,
+  type PublicTeacher,
+  type ResultLookup,
+  type ResultQuery,
+} from "@/server/public";
 
 /** Cache tag of everything the website shows; the sync API clears it when that data changes. */
 export const SITE_TAG = "public-site";
@@ -20,6 +35,7 @@ function fallback(): SiteData {
     site: { ...DEFAULT_SITE, showStats: false },
     stats: { students: 0, teachers: 0, classes: 0 },
     notices: [],
+    posts: [],
     exams: [],
     classes: [],
   };
@@ -54,6 +70,25 @@ const cachedTeachers = unstable_cache(
     return accountId ? loadTeachers(db, accountId) : [];
   },
   ["public-teachers-v1"],
+  { tags: [SITE_TAG], revalidate: 3600 },
+);
+
+const cachedPosts = unstable_cache(
+  async (): Promise<PublicPostCard[]> => {
+    const { db, accountId } = await account();
+    return accountId ? loadPosts(db, accountId) : [];
+  },
+  ["public-posts-v1"],
+  { tags: [SITE_TAG], revalidate: 3600 },
+);
+
+/** Cached per post id (the arguments are part of the cache key). */
+const cachedPost = unstable_cache(
+  async (id: string): Promise<PublicPost | null> => {
+    const { db, accountId } = await account();
+    return accountId ? loadPost(db, accountId, id) : null;
+  },
+  ["public-post-v1"],
   { tags: [SITE_TAG], revalidate: 3600 },
 );
 
@@ -96,6 +131,31 @@ export async function getTeachers(): Promise<PublicTeacher[]> {
     logError("teachers", err);
     return [];
   }
+}
+
+export async function getPosts(): Promise<PublicPostCard[]> {
+  if (!hasDb()) return [];
+  try {
+    return await cachedPosts();
+  } catch (err) {
+    logError("posts", err);
+    return [];
+  }
+}
+
+export async function getPost(id: string): Promise<PublicPost | null> {
+  if (!hasDb() || !/^[\w.-]{1,120}$/.test(id)) return null;
+  try {
+    return await cachedPost(id);
+  } catch (err) {
+    logError("post", err);
+    return null;
+  }
+}
+
+/** URL of a post picture ("thumb" = the small version for lists). */
+export function postImageUrl(img: { id: string; version: string }, size: "full" | "thumb" = "full"): string {
+  return `/media/post/${encodeURIComponent(img.id)}?v=${img.version}${size === "thumb" ? "&s=thumb" : ""}`;
 }
 
 /** Not cached: each lookup reads the current marks. */

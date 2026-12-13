@@ -29,6 +29,8 @@ export const SYNC_TABLES = [
   "transactions",
   "notices",
   "roles",
+  "posts",
+  "postImages",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
@@ -41,5 +43,7 @@ export const SYNC_LIMITS = {
   pushMaxRecords: 300,
   pushMaxBytes: 1_500_000,
   pullPageSize: 500,
+  /** A pull page also stops after about this much data (pictures are large). */
+  pullMaxBytes: 4_000_000,
   recordMaxBytes: 400_000,
 } as const;

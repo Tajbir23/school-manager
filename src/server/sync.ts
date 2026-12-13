@@ -75,12 +75,21 @@ export interface PullResult {
   hasMore: boolean;
 }
 
-export async function pullChanges(db: Database, accountId: string, since: number, limit: number = SYNC_LIMITS.pullPageSize): Promise<PullResult> {
+/**
+ * Changes after a cursor, at most `limit` records and about `maxBytes` of data (pictures are large),
+ * but always at least one record.
+ */
+export async function pullChanges(db: Database, accountId: string, since: number, limit: number = SYNC_LIMITS.pullPageSize, maxBytes: number = SYNC_LIMITS.pullMaxBytes): Promise<PullResult> {
   const lim = Math.max(1, Math.min(SYNC_LIMITS.pullPageSize, Math.trunc(limit) || SYNC_LIMITS.pullPageSize));
   const after = Number.isFinite(since) && since > 0 ? Math.trunc(since) : 0;
-  const res = await db.query<{ tbl: string; id: string; data: unknown; updated_at: string | number | bigint; deleted: boolean; seq: string | number | bigint }>(
-    `SELECT tbl, id, data, updated_at, deleted, seq FROM records WHERE account_id = $1 AND seq > $2 ORDER BY seq LIMIT $3`,
-    [accountId, after, lim],
+  const res = await db.query<{ tbl: string; id: string; data: unknown; updated_at: string | number | bigint; deleted: boolean; seq: string | number | bigint; running: string | number | bigint }>(
+    `SELECT tbl, id, data, updated_at, deleted, seq, running FROM (
+       SELECT tbl, id, data, updated_at, deleted, seq, pg_column_size(data) AS size, sum(pg_column_size(data)) OVER (ORDER BY seq) AS running
+       FROM records WHERE account_id = $1 AND seq > $2 ORDER BY seq LIMIT $3
+     ) page
+     WHERE running - size < $4
+     ORDER BY seq`,
+    [accountId, after, lim, Math.max(1, Math.trunc(maxBytes))],
   );
   const changes = res.rows.map((r) => ({
     tbl: r.tbl,
@@ -90,5 +99,7 @@ export async function pullChanges(db: Database, accountId: string, since: number
     data: (typeof r.data === "string" ? JSON.parse(r.data) : r.data) as Record<string, unknown>,
   }));
   const last = res.rows[res.rows.length - 1];
-  return { changes, cursor: last ? Number(last.seq) : after, hasMore: res.rows.length === lim };
+  // A page cut short by size has more after it (a rare extra request when it ended exactly there).
+  const full = res.rows.length === lim || (!!last && Number(last.running) >= maxBytes);
+  return { changes, cursor: last ? Number(last.seq) : after, hasMore: full };
 }

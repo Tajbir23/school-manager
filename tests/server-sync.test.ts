@@ -118,6 +118,24 @@ describe("sync storage", () => {
     for (let i = 0; i < 25; i++) expect(seen.has(`notices/n${i}`)).toBe(true);
   });
 
+  it("ends a page early when the records are large (pictures)", async () => {
+    const c = (await registerAccount(db, { email: "photos@school.bd", password: "secret-pass", schoolName: "ছবি" })).id;
+    // Random text, so the database cannot compress it.
+    const blob = (n: number) => Array.from({ length: n }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join("");
+    await pushChanges(db, c, Array.from({ length: 5 }, (_, i) => ({ tbl: "postImages", id: `i${i}`, updatedAt: 1000 + i, deleted: false, data: { postId: "p1", data: blob(1000) } })));
+    const first = await pullChanges(db, c, 0, 500, 2500);
+    expect(first.changes.map((x) => x.id)).toEqual(["i0", "i1", "i2"]);
+    expect(first.hasMore).toBe(true);
+    const rest = await pullChanges(db, c, first.cursor, 500, 2500);
+    expect(rest.changes.map((x) => x.id)).toEqual(["i3", "i4"]);
+    expect(rest.hasMore).toBe(false);
+    // A single record larger than the limit still comes through.
+    await pushChanges(db, c, [{ tbl: "postImages", id: "big", updatedAt: 2000, deleted: false, data: { postId: "p1", data: blob(5000) } }]);
+    const big = await pullChanges(db, c, rest.cursor, 500, 2500);
+    expect(big.changes.map((x) => x.id)).toEqual(["big"]);
+    expect((await pullChanges(db, c, big.cursor, 500, 2500)).changes).toHaveLength(0);
+  });
+
   it("keeps accounts isolated", async () => {
     await pushChanges(db, b, [{ tbl: "students", id: "s1", updatedAt: 1, deleted: false, data: { name: "B school" } }]);
     const pa = await pullChanges(db, a, 0, 500);

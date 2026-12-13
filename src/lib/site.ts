@@ -13,6 +13,7 @@ export const DEFAULT_SITE: SiteContent = {
   showNotices: true,
   showTeachers: true,
   showResults: true,
+  showPosts: true,
 };
 
 const str = (v: unknown, fallback: string, max = 20_000) => (typeof v === "string" ? v.slice(0, max) : fallback);
@@ -39,6 +40,7 @@ export function siteContent(school: Pick<School, "site"> | null | undefined): Si
     showNotices: bool(s.showNotices, true),
     showTeachers: bool(s.showTeachers, true),
     showResults: bool(s.showResults, true),
+    showPosts: bool(s.showPosts, true),
   };
 }
 

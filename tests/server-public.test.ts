@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { registerAccount } from "@/server/auth";
-import { decodeImage, loadImage, loadNotices, loadPublicSite, loadTeachers, lookupResult, publicAccountId } from "@/server/public";
+import { decodeImage, loadImage, loadNotices, loadPost, loadPosts, loadPublicSite, loadTeachers, lookupResult, publicAccountId } from "@/server/public";
 import { migrate } from "@/server/schema";
 import { pushChanges } from "@/server/sync";
 import type { SyncChange } from "@/lib/types";
@@ -42,8 +42,21 @@ beforeAll(async () => {
     rec("staff", "t2", { name: "আমিনা", designation: "প্রধান শিক্ষক", kind: "teacher", status: "active", phone: "01822" }),
     rec("staff", "t3", { name: "দারোয়ান", designation: "নৈশ প্রহরী", kind: "staff", status: "active", photo: PNG }),
     rec("staff", "t4", { name: "অবসর", designation: "সহকারী শিক্ষক", kind: "teacher", status: "inactive" }),
+    rec("posts", "p1", { kind: "event", title: "বার্ষিক ক্রীড়া", summary: "", body: "মাঠে প্রতিযোগিতা হবে।\n\nসবাই আমন্ত্রিত।", date: "2026-12-01", eventDate: "2026-12-20", eventTime: "সকাল ৯টা", place: "স্কুল মাঠ", author: "", published: true, images: [{ id: "i1", caption: "দৌড়" }, { id: "i-missing", caption: "" }, { id: "i2", caption: "পুরস্কার" }] }),
+    rec("posts", "p2", { kind: "blog", title: "খসড়া লেখা", summary: "", body: "এখনো প্রকাশ হয়নি", date: "2026-12-05", published: false, images: [{ id: "i3", caption: "" }] }),
+    rec("posts", "p3", { kind: "program", title: "মুছে ফেলা কর্মসূচি", body: "x", date: "2026-12-06", published: true, images: [] }, true),
+    rec("posts", "p4", { kind: "program", title: "বৃক্ষরোপণ", summary: "চারা রোপণ কর্মসূচি", body: "লম্বা লেখা", date: "2026-11-10", published: true, images: [] }),
+    rec("postImages", "i1", { postId: "p1", data: PNG, thumb: PNG }),
+    rec("postImages", "i2", { postId: "p1", data: PNG, thumb: "" }),
+    rec("postImages", "i3", { postId: "p2", data: PNG, thumb: PNG }),
+    rec("postImages", "i4", { postId: "p1", data: PNG, thumb: PNG }), // not in the post's list
   ]);
-  await pushChanges(db, other, [rec("notices", "x1", { title: "অন্য স্কুলের নোটিশ", date: "2026-12-10", public: true })]);
+  await pushChanges(db, other, [
+    rec("notices", "x1", { title: "অন্য স্কুলের নোটিশ", date: "2026-12-10", public: true }),
+    rec("school", "school", { name: "অন্য স্কুল", site: { showPosts: false } }),
+    rec("posts", "xp", { kind: "blog", title: "লুকানো", body: "x", date: "2026-12-01", published: true, images: [{ id: "xi", caption: "" }] }),
+    rec("postImages", "xi", { postId: "xp", data: PNG, thumb: PNG }),
+  ]);
 });
 
 describe("public website data", () => {
@@ -118,5 +131,43 @@ describe("public website data", () => {
       expect(r.result.student.roll).toBe(0);
       expect(r.result.outOf).toBe(1); // this year's class 6 did not sit last year's exam
     }
+  });
+});
+
+describe("programmes, events and blog", () => {
+  it("lists only published, undeleted posts with pictures that reached the server", async () => {
+    const posts = await loadPosts(db, acc);
+    expect(posts.map((p) => p.id)).toEqual(["p1", "p4"]);
+    const [p1, p4] = posts;
+    expect(p1.cover?.id).toBe("i1");
+    expect(p1.imageCount).toBe(2); // i-missing has not arrived
+    expect(p1.excerpt).toBe("মাঠে প্রতিযোগিতা হবে। সবাই আমন্ত্রিত।");
+    expect(p1.place).toBe("স্কুল মাঠ");
+    expect(p4.cover).toBeNull();
+    expect(p4.excerpt).toBe("চারা রোপণ কর্মসূচি");
+    expect((await loadPublicSite(db, acc))!.posts.map((p) => p.id)).toEqual(["p1", "p4"]);
+  });
+
+  it("shows one post with its pictures in order, never a draft", async () => {
+    const p = await loadPost(db, acc, "p1");
+    expect(p?.images.map((i) => [i.id, i.caption])).toEqual([
+      ["i1", "দৌড়"],
+      ["i2", "পুরস্কার"],
+    ]);
+    expect(p?.body).toContain("সবাই আমন্ত্রিত");
+    expect(await loadPost(db, acc, "p2")).toBeNull();
+    expect(await loadPost(db, acc, "p3")).toBeNull();
+    expect(await loadPost(db, other, "p1")).toBeNull();
+  });
+
+  it("serves only pictures of published posts, and the small version when there is one", async () => {
+    expect(await loadImage(db, acc, "post", "i1")).toBe(PNG);
+    expect(await loadImage(db, acc, "post", "i1", "thumb")).toBe(PNG);
+    expect(await loadImage(db, acc, "post", "i2", "thumb")).toBe(PNG); // falls back to the full picture
+    expect(await loadImage(db, acc, "post", "i3")).toBeNull(); // draft
+    expect(await loadImage(db, acc, "post", "i4")).toBeNull(); // not part of the post
+    expect(await loadImage(db, other, "post", "xi")).toBeNull(); // posts hidden on that website
+    expect(await loadPosts(db, other)).toHaveLength(1);
+    expect((await loadPublicSite(db, other))!.posts).toEqual([]);
   });
 });

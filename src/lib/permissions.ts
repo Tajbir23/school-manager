@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   { key: "classes", label: "শ্রেণি, শাখা ও বিষয়", group: "প্রশাসন" },
   { key: "notices", label: "নোটিশ দেখা", group: "প্রশাসন" },
   { key: "noticesEdit", label: "নোটিশ লেখা ও ওয়েবসাইটে প্রকাশ", group: "প্রশাসন" },
+  { key: "posts", label: "কর্মসূচি, ইভেন্ট ও ব্লগ লেখা এবং ওয়েবসাইটে প্রকাশ", group: "প্রশাসন" },
   { key: "reports", label: "রিপোর্ট", group: "প্রশাসন" },
   { key: "website", label: "ওয়েবসাইটের কনটেন্ট (পরিচিতি, বাণী, প্রদর্শন)", group: "সিস্টেম" },
   { key: "settings", label: "স্কুলের তথ্য, ক্লাউড ব্যাকআপ ও ডাটা", group: "সিস্টেম" },

@@ -12,7 +12,7 @@ export const maxDuration = 60;
 export const OPTIONS = preflight;
 
 /** Tables the public website reads (marks are read live by the result lookup). */
-const WEBSITE_TABLES = new Set(["school", "notices", "staff", "exams", "classes", "students"]);
+const WEBSITE_TABLES = new Set(["school", "notices", "staff", "exams", "classes", "students", "posts", "postImages"]);
 
 /** Push local changes. */
 export const POST = handle(async (req) => {

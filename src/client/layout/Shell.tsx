@@ -2,6 +2,7 @@
 
 import { App as CapApp } from "@capacitor/app";
 import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
+import { bnDigits } from "@/lib/bn";
 import { APP_NAME, APP_VERSION, SOFTWARE_NAME } from "@/lib/constants";
 import { SCHOOL_LOGO } from "@/lib/school";
 import type { Permission } from "@/lib/permissions";
@@ -38,6 +39,8 @@ const ROUTES: Record<string, RouteDef> = {
   "/exams/results": { view: lazy(() => import("../views/Results")), area: ["exams", "examsManage"] },
   "/accounts": { view: lazy(() => import("../views/Accounts")), area: "accounts" },
   "/notices": { view: lazy(() => import("../views/Notices")), area: ["notices", "noticesEdit"] },
+  "/posts": { view: lazy(() => import("../views/Posts")), area: "posts" },
+  "/posts/edit": { view: lazy(() => import("../views/PostEditor")), area: "posts" },
   "/reports": { view: lazy(() => import("../views/Reports")), area: "reports" },
   "/website": { view: lazy(() => import("../views/Website")), area: "website" },
   "/users": { view: lazy(() => import("../views/Users")), area: "users" },
@@ -55,6 +58,7 @@ const NAV: { path: string; label: string; icon: string; area: Area }[] = [
   { path: "/staff", label: "শিক্ষক ও কর্মচারী", icon: "staff", area: ["staff", "salary"] },
   { path: "/accounts", label: "আয়-ব্যয়", icon: "accounts", area: "accounts" },
   { path: "/notices", label: "নোটিশ", icon: "notices", area: ["notices", "noticesEdit"] },
+  { path: "/posts", label: "কার্যক্রম ও ব্লগ", icon: "article", area: "posts" },
   { path: "/reports", label: "রিপোর্ট", icon: "reports", area: "reports" },
   { path: "/classes", label: "শ্রেণি ও বিষয়", icon: "classes", area: "classes" },
   { path: "/website", label: "ওয়েবসাইট", icon: "globe", area: "website" },
@@ -116,7 +120,7 @@ export function Shell() {
               <p className="truncate font-semibold leading-tight text-white" title={school?.name}>
                 {school?.name || APP_NAME}
               </p>
-              {school?.eiin ? <p className="text-xs text-brand-200">EIIN: {school.eiin}</p> : <p className="text-xs text-brand-200">{SOFTWARE_NAME}</p>}
+              {school?.eiin ? <p className="text-xs text-brand-200">EIIN: {bnDigits(school.eiin)}</p> : <p className="text-xs text-brand-200">{SOFTWARE_NAME}</p>}
             </div>
           </div>
         </div>

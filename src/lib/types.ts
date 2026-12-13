@@ -33,6 +33,8 @@ export interface SiteContent {
   showNotices: boolean;
   showTeachers: boolean;
   showResults: boolean;
+  /** Programmes, events and blog posts (কার্যক্রম ও ব্লগ). */
+  showPosts: boolean;
 }
 
 export interface School extends SyncFields {
@@ -210,6 +212,38 @@ export interface RoleRecord extends SyncFields {
   permissions: string[];
 }
 
+export type PostKind = "program" | "event" | "blog";
+
+/** A programme, event or blog post for the website, written in the app. */
+export interface Post extends SyncFields {
+  kind: PostKind;
+  title: string;
+  /** Short text for lists and link previews; "" = taken from the start of the body. */
+  summary: string;
+  body: string;
+  /** Date of writing (YYYY-MM-DD); lists are ordered by it. */
+  date: string;
+  /** When the programme or event takes place (YYYY-MM-DD or ""). */
+  eventDate: string;
+  /** Free text such as "সকাল ১০টা". */
+  eventTime: string;
+  place: string;
+  author: string;
+  /** Shown on the website; false = draft. */
+  published: boolean;
+  /** Pictures in display order (records in postImages); the first one is the cover. */
+  images: { id: string; caption: string }[];
+}
+
+/** One picture of a post, kept in its own record so a post never exceeds the sync size limit. Never edited, only added or deleted. */
+export interface PostImage extends SyncFields {
+  postId: string;
+  /** JPEG data URL, at most about 1280px. */
+  data: string;
+  /** Small JPEG data URL for lists. */
+  thumb: string;
+}
+
 export interface TableTypes {
   school: School;
   users: User;
@@ -225,6 +259,8 @@ export interface TableTypes {
   transactions: Transaction;
   notices: Notice;
   roles: RoleRecord;
+  posts: Post;
+  postImages: PostImage;
 }
 
 /** What travels over the wire (no local `dirty` flag). */

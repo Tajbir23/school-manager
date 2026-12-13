@@ -78,7 +78,7 @@ function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; h
     <div>
       <PageHeader
         title="ওয়েবসাইট"
-        subtitle="স্কুলের ওয়েবসাইটে সবাই যা দেখবে — পরিচিতি, বাণী, নোটিশ, শিক্ষকমণ্ডলী ও ফলাফল"
+        subtitle="স্কুলের ওয়েবসাইটে সবাই যা দেখবে — পরিচিতি, বাণী, নোটিশ, কার্যক্রম, শিক্ষকমণ্ডলী ও ফলাফল"
         actions={
           <>
             {link?.url && link.linked && <Button onClick={() => void openExternal(link.url)}>ওয়েবসাইট দেখুন</Button>}
@@ -199,10 +199,12 @@ function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; h
             <Checkbox label="নোটিশ বোর্ড (শুধু “ওয়েবসাইটে দেখান” চিহ্নিত নোটিশ)" checked={f.showNotices} onChange={(v) => set("showNotices", v)} />
             <Checkbox label="শিক্ষকমণ্ডলী — নাম, পদবি, বিষয়, যোগ্যতা ও ছবি" checked={f.showTeachers} onChange={(v) => set("showTeachers", v)} />
             <Checkbox label="ফলাফল — শিক্ষার্থীরা রোল ও আইডি দিয়ে প্রকাশিত পরীক্ষার ফলাফল দেখবে" checked={f.showResults} onChange={(v) => set("showResults", v)} />
+            <Checkbox label="কার্যক্রম ও ব্লগ — প্রকাশ করা কর্মসূচি, ইভেন্ট ও ব্লগ ছবিসহ" checked={f.showPosts} onChange={(v) => set("showPosts", v)} />
           </div>
           <p className="mt-3 text-xs text-muted">
             শিক্ষার্থীর ব্যক্তিগত তথ্য, ফোন নম্বর, বেতন বা হিসাব কখনো ওয়েবসাইটে দেখানো হয় না। কোন পরীক্ষার ফলাফল দেখা যাবে তা ঠিক করুন{" "}
-            {can("examsManage") ? <a href={href("/exams")}>পরীক্ষা ও ফলাফল</a> : "পরীক্ষা ও ফলাফল"} পাতা থেকে।
+            {can("examsManage") ? <a href={href("/exams")}>পরীক্ষা ও ফলাফল</a> : "পরীক্ষা ও ফলাফল"} পাতা থেকে, আর কর্মসূচি, ইভেন্ট ও ব্লগ লিখুন{" "}
+            {can("posts") ? <a href={href("/posts")}>কার্যক্রম ও ব্লগ</a> : "কার্যক্রম ও ব্লগ"} পাতা থেকে।
           </p>
         </Card>
       </div>

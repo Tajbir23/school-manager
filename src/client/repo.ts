@@ -61,13 +61,14 @@ export async function remove<K extends SyncTable>(name: K, id: string): Promise<
   await removeMany(name, [id]);
 }
 
-export async function removeMany<K extends SyncTable>(name: K, ids: string[]): Promise<void> {
+/** `clear` overwrites fields of the tombstone, e.g. to drop a deleted picture's data. */
+export async function removeMany<K extends SyncTable>(name: K, ids: string[], clear?: Draft<K>): Promise<void> {
   const t = table(name);
   await getDb().transaction("rw", t, async () => {
     for (const id of ids) {
       const prev = await t.get(id);
       if (!prev || prev.deleted) continue;
-      await t.put({ ...prev, updatedAt: stamp(prev.updatedAt), deleted: 1, dirty: 1 });
+      await t.put({ ...prev, ...clear, id, updatedAt: stamp(prev.updatedAt), deleted: 1, dirty: 1 } as TableTypes[K]);
     }
   });
   emit();

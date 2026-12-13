@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { bnDate, bnDigits } from "@/lib/bn";
+import { todayInDhaka } from "@/lib/posts";
 import { SiteFooter, SiteHeader } from "./Chrome";
 import { getSite, logoUrl } from "./data";
+import { PostCard } from "./PostCard";
 
 /** The school's public home page (website build only). */
 export default async function Home() {
@@ -13,6 +15,7 @@ export default async function Home() {
   const latest = notices[0];
   const facts = [s.eiin && `EIIN: ${bnDigits(s.eiin)}`, s.established && `স্থাপিত: ${bnDigits(s.established)}`].filter(Boolean) as string[];
   const resultsOpen = c.showResults && site.exams.length > 0;
+  const posts = c.showPosts ? site.posts : [];
   const stats = c.showStats && site.live ? [
     { label: "শিক্ষার্থী", value: site.stats.students },
     { label: "শিক্ষক", value: site.stats.teachers },
@@ -186,6 +189,24 @@ export default async function Home() {
           </section>
         </aside>
       </main>
+
+      {posts.length > 0 && (
+        <section className="mx-auto mt-8 max-w-6xl px-4" aria-labelledby="posts-title">
+          <div className="mb-4 flex items-end justify-between gap-3 border-b-2 border-brand-800 pb-2">
+            <h2 id="posts-title" className="text-xl text-brand-900 md:text-2xl">
+              সাম্প্রতিক কার্যক্রম
+            </h2>
+            <Link href="/posts" className="text-sm no-underline hover:underline">
+              সব দেখুন →
+            </Link>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {posts.map((p) => (
+              <PostCard key={p.id} post={p} today={todayInDhaka()} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <SiteFooter site={site} />
     </div>
