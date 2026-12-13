@@ -1,0 +1,16 @@
+{
+  "name": "school-manager-desktop",
+  "productName": "School Manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "School Manager desktop app (Electron shell for the offline-first web app)",
+  "author": "School Manager",
+  "main": "main.cjs",
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

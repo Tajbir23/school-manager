@@ -1,0 +1,32 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.local
+.env*.local
+.vercel
+coverage/
+
+# desktop
+desktop/node_modules/
+desktop/web/
+desktop/dist/
+
+# android
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/dist/
+*.keystore
+*.jks
+keys/
+
+.DS_Store
+Thumbs.db
+desktop/builder.generated.json

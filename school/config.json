@@ -1,0 +1,17 @@
+{
+  "name": "আদর্শ উচ্চ বিদ্যালয়",
+  "nameEn": "Adarsha High School",
+  "shortName": "আদর্শ স্কুল",
+  "eiin": "123456",
+  "established": "১৯৮৫",
+  "address": "সদর, ঢাকা",
+  "phone": "01700000000",
+  "email": "info@example.com",
+  "headTitle": "প্রধান শিক্ষক",
+  "motto": "শিক্ষা · শৃঙ্খলা · নৈতিকতা",
+  "about": "আদর্শ উচ্চ বিদ্যালয়ের শিক্ষার্থী, হাজিরা, বেতন, পরীক্ষা, ফলাফল ও হিসাব — সব কিছু এখন ডিজিটাল। কম্পিউটার, মোবাইল বা ব্রাউজার থেকে ইন্টারনেট ছাড়াও কাজ করা যায়।",
+  "appId": "bd.schoolmanager.adarsha",
+  "slug": "adarsha-high-school",
+  "apiUrl": "",
+  "githubRepo": ""
+}
