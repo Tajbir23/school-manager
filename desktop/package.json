@@ -1,7 +1,7 @@
 {
   "name": "school-manager-desktop",
   "productName": "School Manager",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "School Manager desktop app (Electron shell for the offline-first web app)",
   "author": "School Manager",
