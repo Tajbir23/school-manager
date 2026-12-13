@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { DEFAULT_SITE } from "@/lib/site";
 import { SCHOOL } from "@/lib/school";
-import { getDb } from "@/server/db";
+import { getDb, hasDatabase } from "@/server/db";
 import { loadNotices, loadPublicSite, loadTeachers, lookupResult, publicAccountId, type PublicNotice, type PublicSite, type PublicTeacher, type ResultLookup, type ResultQuery } from "@/server/public";
 
 /** Cache tag of everything the website shows; the sync API clears it when that data changes. */
@@ -58,13 +58,10 @@ const cachedTeachers = unstable_cache(
 );
 
 /**
- * Without DATABASE_URL (e.g. `npm run dev` before Vercel is set up) the website simply shows
- * school/config.json. The database is then never touched: a throw inside unstable_cache is
- * logged by Next.js itself.
+ * Without a database the website simply shows school/config.json. The database is then never
+ * touched: a throw inside unstable_cache is logged by Next.js itself.
  */
-function hasDb(): boolean {
-  return !!process.env.DATABASE_URL;
-}
+const hasDb = hasDatabase;
 
 function logError(what: string, err: unknown) {
   console.error(`[site] ${what}:`, err);

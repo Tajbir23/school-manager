@@ -4,15 +4,15 @@ import { useEffect, useState } from "react";
 import { bnDigits } from "@/lib/bn";
 import { siteContent } from "@/lib/site";
 import type { SiteContent, SiteSection } from "@/lib/types";
-import { getApiUrl, getCloud } from "../cloud";
 import { useApp } from "../context";
-import { useSchool, useSyncState } from "../hooks";
+import { useSchool } from "../hooks";
 import { newId } from "../ids";
 import { compressImage } from "../image";
 import { openExternal } from "../platform";
 import { save } from "../repo";
 import { href } from "../router";
 import { Button, Card, Checkbox, Empty, Field, Input, Loading, PageHeader, Textarea, errorText, useUi } from "../ui";
+import { useCloudLink, WebsiteCloudHint } from "./CloudHint";
 
 const SECTION_IDEAS = ["স্কুলের ইতিহাস", "ভর্তি তথ্য", "সুযোগ-সুবিধা", "সহশিক্ষা কার্যক্রম", "পোশাক ও নিয়মাবলি"];
 
@@ -26,16 +26,11 @@ export default function Website() {
 function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; headName: string; headTitle: string }) {
   const { can } = useApp();
   const { toast } = useUi();
-  const sync = useSyncState();
   const [f, setF] = useState<SiteContent>(initial);
   const [saved, setSaved] = useState(JSON.stringify(initial));
   const [busy, setBusy] = useState(false);
-  const [site, setSite] = useState<{ url: string; cloud: boolean } | null>(null);
+  const link = useCloudLink();
   const dirty = JSON.stringify(f) !== saved;
-
-  useEffect(() => {
-    void Promise.all([getApiUrl(), getCloud()]).then(([url, cloud]) => setSite({ url, cloud: !!cloud }));
-  }, [sync.status]);
 
   // Warn before leaving with unsaved text (closing the window / reloading).
   useEffect(() => {
@@ -71,7 +66,7 @@ function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; h
       await save("school", { id: "school", site: clean });
       setF(clean);
       setSaved(JSON.stringify(clean));
-      toast(site?.cloud ? "সংরক্ষণ হয়েছে — ক্লাউডে ব্যাকআপ হলেই ওয়েবসাইটে দেখা যাবে" : "সংরক্ষণ হয়েছে");
+      toast(link?.linked ? "সংরক্ষণ হয়েছে — ক্লাউডে ব্যাকআপ হলেই ওয়েবসাইটে দেখা যাবে" : "সংরক্ষণ হয়েছে");
     } catch (err) {
       toast(errorText(err), "error");
     } finally {
@@ -86,7 +81,7 @@ function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; h
         subtitle="স্কুলের ওয়েবসাইটে সবাই যা দেখবে — পরিচিতি, বাণী, নোটিশ, শিক্ষকমণ্ডলী ও ফলাফল"
         actions={
           <>
-            {site?.url && site.cloud && <Button onClick={() => void openExternal(site.url)}>ওয়েবসাইট দেখুন</Button>}
+            {link?.url && link.linked && <Button onClick={() => void openExternal(link.url)}>ওয়েবসাইট দেখুন</Button>}
             <Button variant="primary" busy={busy} disabled={!dirty} onClick={() => void submit()}>
               {dirty ? "সংরক্ষণ" : "সংরক্ষিত"}
             </Button>
@@ -94,12 +89,7 @@ function WebsiteForm({ initial, headName, headTitle }: { initial: SiteContent; h
         }
       />
 
-      {site && !site.cloud && (
-        <div className="mb-4 rounded border border-gold-500/60 bg-[#fdf6e3] p-3 text-sm">
-          ওয়েবসাইট তথ্য নেয় ক্লাউড সার্ভার থেকে। এখানকার পরিবর্তন ওয়েবসাইটে দেখাতে{" "}
-          {can("settings") ? <a href={href("/settings", { tab: "cloud" })}>সেটিংস → ক্লাউড ব্যাকআপ</a> : "ক্লাউড ব্যাকআপ"} চালু করুন।
-        </div>
-      )}
+      <WebsiteCloudHint link={link} what="এখানকার পরিবর্তন" />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="হোমপেজ">

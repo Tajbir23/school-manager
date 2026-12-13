@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   // `*.web.tsx` pages and `*.api.ts` route handlers exist only on the website build.
   pageExtensions: isApp ? ["tsx", "ts"] : ["tsx", "ts", "web.tsx", "api.ts"],
   images: { unoptimized: true },
+  // The built-in database of `npm run dev` loads its WASM files from node_modules at runtime.
+  serverExternalPackages: ["@electric-sql/pglite"],
   // Dev server only: lets a phone on the same Wi-Fi or 127.0.0.1 open the dev site.
   allowedDevOrigins: ["127.0.0.1", "192.168.*.*", "10.*.*.*"],
   env: {

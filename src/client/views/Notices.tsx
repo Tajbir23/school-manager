@@ -9,9 +9,11 @@ import { Icon } from "../icons";
 import { PrintButton, PrintHeader, SignatureLine } from "../print";
 import { remove, save } from "../repo";
 import { Button, Checkbox, Empty, Field, Input, Loading, Modal, PageHeader, Textarea, cn, useUi } from "../ui";
+import { useCloudLink, WebsiteCloudHint } from "./CloudHint";
 
 export default function Notices() {
   const { school, can } = useApp();
+  const link = useCloudLink();
   const notices = useTable("notices");
   const [edit, setEdit] = useState<Partial<Notice> | null>(null);
   const [printing, setPrinting] = useState<string | null>(null);
@@ -47,6 +49,7 @@ export default function Notices() {
           )
         }
       />
+      {canEdit && list.some((n) => n.public) && <WebsiteCloudHint link={link} what="“ওয়েবসাইটে” চিহ্নিত নোটিশ" />}
       {list.length === 0 ? (
         <Empty title="কোনো নোটিশ নেই" />
       ) : (

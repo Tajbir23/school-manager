@@ -11,6 +11,7 @@ import { Icon } from "../icons";
 import { remove, save } from "../repo";
 import { href } from "../router";
 import { Button, Checkbox, Empty, Field, Input, Loading, Modal, PageHeader, Select, errorText, useUi } from "../ui";
+import { useCloudLink, WebsiteCloudHint } from "./CloudHint";
 
 const EXAM_NAMES = ["প্রথম সাময়িক পরীক্ষা", "অর্ধবার্ষিক পরীক্ষা", "দ্বিতীয় সাময়িক পরীক্ষা", "বার্ষিক পরীক্ষা", "প্রাক-নির্বাচনী পরীক্ষা", "নির্বাচনী পরীক্ষা", "মডেল টেস্ট", "মাসিক পরীক্ষা", "ক্লাস টেস্ট"];
 
@@ -30,6 +31,7 @@ export default function Exams() {
   const [year, setYear] = useState(String(school?.academicYear || new Date().getFullYear()));
   const [edit, setEdit] = useState<ExamForm | null>(null);
   const { toast, confirm } = useUi();
+  const link = useCloudLink();
   const markCounts = useLiveQuery(async () => {
     const rows = await getDb().marks.toArray();
     const m = new Map<string, number>();
@@ -82,7 +84,9 @@ export default function Exams() {
     if (!ok) return;
     try {
       await save("exams", { id: e.id, published: next });
-      toast(next ? "ফলাফল প্রকাশ করা হয়েছে — ক্লাউডে ব্যাকআপ হলে ওয়েবসাইটে দেখা যাবে" : "প্রকাশ বন্ধ করা হয়েছে");
+      if (!next) toast("প্রকাশ বন্ধ করা হয়েছে");
+      else if (link?.linked) toast("ফলাফল প্রকাশ করা হয়েছে — ক্লাউডে ব্যাকআপ হলেই ওয়েবসাইটে দেখা যাবে");
+      else toast("প্রকাশ চিহ্নিত হয়েছে, কিন্তু ক্লাউড ব্যাকআপ চালু না করা পর্যন্ত ওয়েবসাইটে দেখা যাবে না", "info");
     } catch (err) {
       toast(errorText(err), "error");
     }
@@ -105,6 +109,7 @@ export default function Exams() {
           </>
         }
       />
+      {exams?.some((e) => e.published) && <WebsiteCloudHint link={link} what="প্রকাশ করা ফলাফল" />}
       {list.length === 0 ? (
         <Empty title={`${bnDigits(year)} সালে কোনো পরীক্ষা নেই`}>{canManage && "উপরের 'নতুন পরীক্ষা' বাটনে চাপ দিন"}</Empty>
       ) : (

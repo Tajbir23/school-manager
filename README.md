@@ -143,7 +143,7 @@ npm run android:debug       # টেস্টের জন্য APK → android
 npm run android:apk         # রিলিজ APK (ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS লাগবে)
 ```
 
-লোকালে ক্লাউড সিঙ্ক পরীক্ষা করতে `.env.local` এ `DATABASE_URL` ও `AUTH_SECRET` দিন (`.env.example` দেখুন)।
+**কম্পিউটারে পুরো ব্যবস্থা পরীক্ষা (Vercel ছাড়া):** `DATABASE_URL` না দিলে `npm run dev` নিজে থেকেই একটি লোকাল ডাটাবেস চালু করে (`.data/dev-db`, git-এ যায় না)। ব্রাউজারে http://localhost:3000/app খুলে **সেটিংস → ক্লাউড ব্যাকআপ → নতুন অ্যাকাউন্ট** দিয়ে ব্যাকআপ চালু করলে প্রকাশিত ফলাফল, নোটিশ ও ওয়েবসাইটের লেখা http://localhost:3000-এ দেখা যাবে। সব মুছে নতুন করে শুরু করতে সার্ভার বন্ধ করে `.data` ফোল্ডারটি মুছুন। আসল Postgres দিয়ে পরীক্ষা করতে `.env.local`-এ `DATABASE_URL` ও `AUTH_SECRET` দিন (`.env.example` দেখুন)। লোকাল ডাটাবেস শুধু `npm run dev`-এ চলে; production-এ `DATABASE_URL` লাগবেই।
 
 ### গঠন
 
