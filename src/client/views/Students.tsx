@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { bnDigits, compareText } from "@/lib/bn";
 import type { Student } from "@/lib/types";
-import { can } from "../auth";
 import { useApp } from "../context";
 import { classOptions, sectionOptions, sortStudents, useClasses, useClassMap, useTable } from "../hooks";
 import { Icon } from "../icons";
@@ -14,7 +13,7 @@ import { href, navigate, setQuery, useRoute } from "../router";
 import { Button, Checkbox, Empty, Field, Input, Loading, Modal, PageHeader, Select, errorText, useUi } from "../ui";
 
 export default function Students() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const { query } = useRoute();
   const students = useTable("students");
   const classes = useClasses();
@@ -62,7 +61,7 @@ export default function Students() {
         subtitle={`মোট ${bnDigits(list.length)} জন`}
         actions={
           <>
-            {can(user.role, "studentsEdit") && (
+            {can("studentsEdit") && (
               <a href={href("/students/edit")} className="btn btn-primary no-underline">
                 <Icon name="plus" className="h-4 w-4" />
                 নতুন শিক্ষার্থী
@@ -71,7 +70,7 @@ export default function Students() {
             <a href={href("/students/idcards", { class: classId, section })} className="btn btn-secondary no-underline">
               আইডি কার্ড
             </a>
-            {can(user.role, "studentsEdit") && <Button onClick={() => setPromote(true)}>শ্রেণি উন্নীত</Button>}
+            {can("studentsEdit") && <Button onClick={() => setPromote(true)}>শ্রেণি উন্নীত</Button>}
             <Button onClick={() => void exportCsv()}>
               <Icon name="download" className="h-4 w-4" />
               Excel (CSV)
@@ -108,7 +107,7 @@ export default function Students() {
 
       {list.length === 0 ? (
         <Empty title="কোনো শিক্ষার্থী পাওয়া যায়নি">
-          {can(user.role, "studentsEdit") && <a href={href("/students/edit", { class: classId })}>নতুন শিক্ষার্থী যোগ করুন</a>}
+          {can("studentsEdit") && <a href={href("/students/edit", { class: classId })}>নতুন শিক্ষার্থী যোগ করুন</a>}
         </Empty>
       ) : (
         <div className="card overflow-x-auto print-clean">
@@ -145,7 +144,7 @@ export default function Students() {
                   <td>{s.fatherName}</td>
                   <td>{s.guardianPhone}</td>
                   <td className="no-print text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    {can(user.role, "studentsEdit") && (
+                    {can("studentsEdit") && (
                       <a href={href("/students/edit", { id: s.id })} className="btn btn-sm btn-ghost no-underline">
                         এডিট
                       </a>

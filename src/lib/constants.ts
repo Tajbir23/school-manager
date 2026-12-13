@@ -28,6 +28,7 @@ export const SYNC_TABLES = [
   "marks",
   "transactions",
   "notices",
+  "roles",
 ] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 

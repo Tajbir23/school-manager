@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ROLE_LABEL, setPassword, verifyPassword } from "../auth";
+import { setPassword, verifyPassword } from "../auth";
 import { useApp } from "../context";
 import { save } from "../repo";
 import { Button, Card, Field, Input, PageHeader, errorText, useUi } from "../ui";
 
 export default function Profile() {
-  const { user } = useApp();
+  const { user, roleName } = useApp();
   const { toast } = useUi();
   const [name, setName] = useState(user.name);
   const [cur, setCur] = useState("");
@@ -41,7 +41,7 @@ export default function Profile() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="আমার প্রোফাইল" subtitle={`ইউজারনেম: ${user.username} · ভূমিকা: ${ROLE_LABEL[user.role]}`} />
+      <PageHeader title="আমার প্রোফাইল" subtitle={`ইউজারনেম: ${user.username} · ভূমিকা: ${roleName}`} />
       <div className="space-y-4">
         <Card title="নাম">
           <div className="flex gap-2">

@@ -110,31 +110,3 @@ export async function login(username: string, password: string): Promise<User> {
 export function logout() {
   writeSession(null);
 }
-
-/** Which roles may open each section of the app. */
-export const ACCESS: Record<string, Role[]> = {
-  dashboard: ["admin", "accountant", "teacher"],
-  students: ["admin", "accountant", "teacher"],
-  studentsEdit: ["admin"],
-  staff: ["admin"],
-  classes: ["admin"],
-  attendance: ["admin", "teacher"],
-  fees: ["admin", "accountant"],
-  exams: ["admin", "teacher"],
-  accounts: ["admin", "accountant"],
-  notices: ["admin", "accountant", "teacher"],
-  noticesEdit: ["admin"],
-  reports: ["admin", "accountant", "teacher"],
-  settings: ["admin"],
-  profile: ["admin", "accountant", "teacher"],
-};
-
-export function can(role: Role | undefined, area: keyof typeof ACCESS): boolean {
-  return !!role && ACCESS[area].includes(role);
-}
-
-export const ROLE_LABEL: Record<Role, string> = {
-  admin: "অ্যাডমিন",
-  accountant: "হিসাবরক্ষক",
-  teacher: "শিক্ষক",
-};

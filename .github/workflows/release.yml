@@ -2,7 +2,7 @@ name: Release
 
 # Every push to main is checked. When package.json has a version that has no GitHub Release yet,
 # the Windows, Linux and Android apps are built and published as release v<version>.
-# Installed apps find that release and update themselves; the website's download page lists it.
+# Installed apps find that release and update themselves; the app's "Software download" page lists it.
 on:
   push:
     branches: [main]

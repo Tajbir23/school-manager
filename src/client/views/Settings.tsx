@@ -2,22 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { bnDigits, parseNumber, todayISO } from "@/lib/bn";
-import { APP_NAME, APP_VERSION, BUILD_TARGET, GITHUB_REPO, SOFTWARE_NAME } from "@/lib/constants";
-import type { Role, School, User } from "@/lib/types";
-import { createUser, ROLE_LABEL, setPassword } from "../auth";
+import { APP_NAME, APP_VERSION, BUILD_TARGET, SOFTWARE_NAME } from "@/lib/constants";
+import type { School } from "@/lib/types";
 import { eraseLocalData, exportBackup, importBackup, parseBackup } from "../backup";
 import { cloudChangePassword, cloudDisconnect, cloudLogin, cloudRegister, getApiUrl, getCloud, setApiUrl, type CloudAccount } from "../cloud";
 import { useApp } from "../context";
-import { useSchool, useSyncState, useTable } from "../hooks";
+import { useSchool, useSyncState } from "../hooks";
 import { compressImage } from "../image";
-import { desktop, isAndroid, openExternal, platformName, saveTextFile, type DesktopUpdateStatus } from "../platform";
+import { desktop, isAndroid, platformName, saveTextFile, type DesktopUpdateStatus } from "../platform";
 import { save } from "../repo";
-import { setQuery, useRoute } from "../router";
+import { href, setQuery, useRoute } from "../router";
 import { getSyncEngine } from "../sync";
-import { Button, Card, Checkbox, Field, Input, Loading, Modal, PageHeader, Select, Tabs, Textarea, errorText, useUi } from "../ui";
+import { Button, Card, Field, Input, Loading, Modal, PageHeader, Tabs, Textarea, errorText, useUi } from "../ui";
 import { checkAndroidUpdate } from "../updater";
 
-type Tab = "school" | "users" | "cloud" | "backup" | "about";
+type Tab = "school" | "cloud" | "backup" | "about";
 
 export default function Settings() {
   const { query } = useRoute();
@@ -30,14 +29,12 @@ export default function Settings() {
         onChange={(v) => setQuery({ tab: v === "school" ? "" : v })}
         items={[
           { value: "school", label: "স্কুলের তথ্য" },
-          { value: "users", label: "ইউজার" },
           { value: "cloud", label: "ক্লাউড ব্যাকআপ" },
           { value: "backup", label: "ব্যাকআপ ফাইল" },
           { value: "about", label: "আপডেট ও তথ্য" },
         ]}
       />
       {tab === "school" && <SchoolTab />}
-      {tab === "users" && <UsersTab />}
       {tab === "cloud" && <CloudTab />}
       {tab === "backup" && <BackupTab />}
       {tab === "about" && <AboutTab />}
@@ -65,11 +62,13 @@ function SchoolForm({ initial }: { initial: Partial<School> }) {
     if (!(year > 1990 && year < 2200)) return toast("সঠিক শিক্ষাবর্ষ দিন", "error");
     setBusy(true);
     try {
-      const { id: _id, updatedAt: _u, deleted: _d, dirty: _dirty, ...rest } = f as School;
+      // Website content is edited on its own page; leave it as stored.
+      const { id: _id, updatedAt: _u, deleted: _d, dirty: _dirty, site: _site, ...rest } = f as School;
       void _id;
       void _u;
       void _d;
       void _dirty;
+      void _site;
       await save("school", { ...rest, id: "school", name: f.name.trim(), academicYear: year });
       toast("সংরক্ষণ হয়েছে");
     } catch (err) {
@@ -146,149 +145,6 @@ function SchoolForm({ initial }: { initial: Partial<School> }) {
           <Textarea rows={2} value={f.receiptNote ?? ""} onChange={(e) => set("receiptNote", e.target.value)} />
         </Field>
       </div>
-    </Card>
-  );
-}
-
-/* ------------------------------ Users ------------------------------ */
-
-function UsersTab() {
-  const { user: me } = useApp();
-  const users = useTable("users");
-  const { toast } = useUi();
-  const [add, setAdd] = useState<{ username: string; name: string; role: Role; password: string } | null>(null);
-  const [edit, setEdit] = useState<{ user: User; name: string; role: Role; active: boolean; password: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  if (!users) return <Loading />;
-  const list = users.slice().sort((a, b) => a.username.localeCompare(b.username));
-  const roleOptions = (Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
-
-  async function submitAdd() {
-    if (!add) return;
-    if (!add.name.trim()) return toast("নাম দিন", "error");
-    setBusy(true);
-    try {
-      await createUser(add);
-      setAdd(null);
-      toast("ইউজার তৈরি হয়েছে");
-    } catch (err) {
-      toast(errorText(err), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitEdit() {
-    if (!edit) return;
-    const activeAdmins = list.filter((u) => u.role === "admin" && u.active && u.id !== edit.user.id).length;
-    if ((edit.role !== "admin" || !edit.active) && edit.user.role === "admin" && activeAdmins === 0) return toast("কমপক্ষে একজন সক্রিয় অ্যাডমিন থাকতে হবে", "error");
-    if (!edit.name.trim()) return toast("নাম দিন", "error");
-    setBusy(true);
-    try {
-      await save("users", { id: edit.user.id, name: edit.name.trim(), role: edit.role, active: edit.active });
-      if (edit.password) await setPassword(edit.user.id, edit.password);
-      setEdit(null);
-      toast("সংরক্ষণ হয়েছে");
-    } catch (err) {
-      toast(errorText(err), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card title="ইউজার অ্যাকাউন্ট" bodyClassName="p-0 overflow-x-auto" actions={<Button variant="primary" size="sm" onClick={() => setAdd({ username: "", name: "", role: "teacher", password: "" })}>নতুন ইউজার</Button>}>
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>নাম</th>
-            <th>ইউজারনেম</th>
-            <th>ভূমিকা</th>
-            <th>অবস্থা</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((u) => (
-            <tr key={u.id}>
-              <td className="font-medium">
-                {u.name}
-                {u.id === me.id && <span className="badge ml-2 bg-brand-100 text-brand-800">আপনি</span>}
-              </td>
-              <td>{u.username}</td>
-              <td>{ROLE_LABEL[u.role]}</td>
-              <td>{u.active ? "সক্রিয়" : <span className="text-accent-600">নিষ্ক্রিয়</span>}</td>
-              <td className="text-right">
-                <Button size="sm" variant="ghost" onClick={() => setEdit({ user: u, name: u.name, role: u.role, active: u.active, password: "" })}>
-                  এডিট
-                </Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="border-t border-line p-3 text-xs text-muted">
-        অ্যাডমিন: সব কিছু · হিসাবরক্ষক: বেতন-ফি, আয়-ব্যয়, শিক্ষার্থী দেখা · শিক্ষক: হাজিরা, পরীক্ষার নম্বর, শিক্ষার্থী দেখা। ইউজাররা ক্লাউড ব্যাকআপের মাধ্যমে সব ডিভাইসে লগইন করতে পারবেন।
-      </div>
-      <Modal
-        open={!!add}
-        title="নতুন ইউজার"
-        onClose={() => setAdd(null)}
-        footer={
-          <>
-            <Button onClick={() => setAdd(null)}>বাতিল</Button>
-            <Button variant="primary" busy={busy} onClick={() => void submitAdd()}>
-              তৈরি করুন
-            </Button>
-          </>
-        }
-      >
-        {add && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="নাম" required>
-              <Input value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} autoFocus />
-            </Field>
-            <Field label="ইউজারনেম (ইংরেজিতে)" required>
-              <Input value={add.username} onChange={(e) => setAdd({ ...add, username: e.target.value })} autoCapitalize="none" />
-            </Field>
-            <Field label="ভূমিকা">
-              <Select value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value as Role })} options={roleOptions} />
-            </Field>
-            <Field label="পাসওয়ার্ড" required hint="কমপক্ষে ৬ অক্ষর">
-              <Input type="password" value={add.password} onChange={(e) => setAdd({ ...add, password: e.target.value })} autoComplete="new-password" />
-            </Field>
-          </div>
-        )}
-      </Modal>
-      <Modal
-        open={!!edit}
-        title={`ইউজার এডিট — ${edit?.user.username ?? ""}`}
-        onClose={() => setEdit(null)}
-        footer={
-          <>
-            <Button onClick={() => setEdit(null)}>বাতিল</Button>
-            <Button variant="primary" busy={busy} onClick={() => void submitEdit()}>
-              সংরক্ষণ
-            </Button>
-          </>
-        }
-      >
-        {edit && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="নাম">
-              <Input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-            </Field>
-            <Field label="ভূমিকা">
-              <Select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })} options={roleOptions} />
-            </Field>
-            <Field label="নতুন পাসওয়ার্ড" hint="বদলাতে না চাইলে খালি রাখুন" className="sm:col-span-2">
-              <Input type="password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} autoComplete="new-password" />
-            </Field>
-            <Checkbox label="সক্রিয় (লগইন করতে পারবে)" checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} disabled={edit.user.id === me.id} />
-          </div>
-        )}
-      </Modal>
     </Card>
   );
 }
@@ -535,6 +391,7 @@ function BackupTab() {
 
 function AboutTab() {
   const { toast } = useUi();
+  const { can } = useApp();
   const [desk, setDesk] = useState<DesktopUpdateStatus | null>(null);
   const [checking, setChecking] = useState(false);
   const platform = platformName();
@@ -598,8 +455,10 @@ function AboutTab() {
               রিস্টার্ট করে আপডেট
             </Button>
           )}
-          {GITHUB_REPO && (
-            <Button onClick={() => void openExternal(`https://github.com/${GITHUB_REPO}/releases/latest`)}>সব ডাউনলোড</Button>
+          {can("downloads") && (
+            <a href={href("/downloads")} className="btn btn-secondary no-underline">
+              সফটওয়্যার ডাউনলোড
+            </a>
           )}
         </div>
         <p className="mt-4 text-xs text-muted">

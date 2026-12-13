@@ -1,9 +1,9 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useMemo } from "react";
 import { bnDigits } from "@/lib/bn";
-import { computeResult, GRADE_SCALE, rankResults, type StudentResult } from "@/lib/grading";
+import { GRADE_SCALE, type StudentResult } from "@/lib/grading";
+import { buildExamResults } from "@/lib/results";
 import type { Student, Subject } from "@/lib/types";
 import { useApp } from "../context";
 import { getDb } from "../db";
@@ -21,7 +21,7 @@ interface Row {
 const fmtMarks = (m: number | null) => (m == null ? "অনু." : bnDigits(Number.isInteger(m) ? m : m.toFixed(1)));
 
 export default function Results() {
-  const { school } = useApp();
+  const { school, can } = useApp();
   const { query } = useRoute();
   const examId = query.get("exam") ?? "";
   const classId = query.get("class") ?? "";
@@ -33,24 +33,28 @@ export default function Results() {
   const cls = classMap.get(classId);
   const subjects = useSubjects(classId);
   const data = useLiveQuery(async () => {
-    const [marks, students] = await Promise.all([getDb().marks.where("examId").equals(examId).toArray(), getDb().students.where("classId").equals(classId).toArray()]);
-    return { marks: marks.filter((m) => !m.deleted && m.classId === classId), students: students.filter((s) => !s.deleted) };
+    const db = getDb();
+    const marks = (await db.marks.where("examId").equals(examId).toArray()).filter((m) => !m.deleted && m.classId === classId);
+    // Students now in the class, plus those who sat this exam in this class and were promoted since.
+    const inClass = await db.students.where("classId").equals(classId).toArray();
+    const known = new Set(inClass.map((s) => s.id));
+    const moved = (await db.students.bulkGet(marks.map((m) => m.studentId).filter((id) => !known.has(id)))).filter((s): s is Student => !!s);
+    return { marks, students: [...inClass, ...moved].filter((s) => !s.deleted) };
   }, [examId, classId]);
 
-  const rows = useMemo<Row[] | null>(() => {
-    if (!data || !subjects) return null;
-    const byStudent = new Map(data.marks.map((m) => [m.studentId, m]));
-    // Everyone with marks for this exam, plus active students of the class (missing marks = absent).
-    const pool = data.students.filter((s) => byStudent.has(s.id) || s.status === "active");
-    const results = pool.map((student) => ({ student, result: computeResult(subjects, byStudent.get(student.id)?.marks ?? {}) }));
-    const ranked = rankResults(results, (r) => r.result);
-    const out = ranked.map((r) => ({ ...r.item, position: r.position }));
-    const ordered = sortStudents(out.map((o) => o.student)).map((s) => out.find((o) => o.student.id === s.id)!);
-    return ordered.filter((r) => (!section || r.student.section === section) && (!only || r.student.id === only));
-  }, [data, subjects, section, only]);
+  // A class has at most a few hundred students: computing on each render is cheap.
+  let inSection: Row[] | null = null;
+  if (data && subjects && exam) {
+    const out = buildExamResults({ examYear: exam.year, classId, students: data.students, marks: data.marks, subjects });
+    const byId = new Map(out.map((o) => [o.student.id, o]));
+    inSection = sortStudents(out.map((o) => o.student))
+      .map((s) => byId.get(s.id)!)
+      .filter((r) => !section || r.student.section === section);
+  }
+  const rows = inSection?.filter((r) => !only || r.student.id === only) ?? null;
 
-  if (exam === undefined || !rows || !subjects) return <Loading />;
-  if (!exam || !cls) return <Empty title="পরীক্ষা বা শ্রেণি পাওয়া যায়নি" />;
+  if (exam === undefined || (exam && cls && (!rows || !subjects))) return <Loading />;
+  if (!exam || !cls || !rows || !subjects) return <Empty title="পরীক্ষা বা শ্রেণি পাওয়া যায়নি" />;
 
   const passed = rows.filter((r) => !r.result.failed).length;
   const gradeCount = new Map<string, number>();
@@ -63,9 +67,11 @@ export default function Results() {
         subtitle={`${cls.name} · ${bnDigits(exam.year)}`}
         actions={
           <>
-            <a href={href("/exams/marks", { exam: examId, class: classId, section })} className="btn btn-secondary no-underline">
-              নম্বর এডিট
-            </a>
+            {can("exams") && (
+              <a href={href("/exams/marks", { exam: examId, class: classId, section })} className="btn btn-secondary no-underline">
+                নম্বর এডিট
+              </a>
+            )}
             <PrintButton label={view === "sheet" ? "টেবুলেশন প্রিন্ট" : "মার্কশিট প্রিন্ট"} />
           </>
         }
@@ -86,7 +92,7 @@ export default function Results() {
           <Select
             value={only}
             onChange={(e) => setQuery({ student: e.target.value })}
-            options={sortStudents((data?.students ?? []).filter((s) => s.status === "active" && (!section || s.section === section))).map((s) => ({ value: s.id, label: `${s.roll ? bnDigits(s.roll) + ". " : ""}${s.name}` }))}
+            options={(inSection ?? []).map(({ student: s }) => ({ value: s.id, label: `${s.roll ? bnDigits(s.roll) + ". " : ""}${s.name}` }))}
             placeholder="সবাই"
           />
         </Field>

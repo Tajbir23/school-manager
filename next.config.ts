@@ -7,7 +7,7 @@ const { version } = read("package.json") as { version: string };
 const school = read("school/config.json") as { githubRepo?: string; apiUrl?: string };
 
 // BUILD_TARGET=app  -> static export used by the Android (Capacitor) and Desktop (Electron) apps.
-// default           -> full website (landing + download page + web app + cloud sync API).
+// default           -> full website (school site + web app + cloud sync API).
 const isApp = process.env.BUILD_TARGET === "app";
 
 // Repository whose GitHub Releases deliver updates: explicit env, then GitHub Actions, then Vercel, then school/config.json.

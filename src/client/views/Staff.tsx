@@ -25,10 +25,13 @@ type Form = { id?: string; name: string; designation: string; kind: "teacher" | 
 const EMPTY: Form = { name: "", designation: "সহকারী শিক্ষক", kind: "teacher", phone: "", email: "", nid: "", joiningDate: "", salary: "", subject: "", qualification: "", address: "", photo: "", status: "active" };
 
 export default function Staff() {
-  const { school } = useApp();
+  const { school, can } = useApp();
+  const canEdit = can("staff");
+  const canPay = can("salary");
   const staff = useTable("staff");
   const transactions = useTable("transactions");
-  const [tab, setTab] = useState<"list" | "salary">("list");
+  const [picked, setTab] = useState<"list" | "salary">("list");
+  const tab = !canEdit ? "salary" : !canPay ? "list" : picked;
   const [form, setForm] = useState<Form | null>(null);
   const [search, setSearch] = useState("");
 
@@ -48,22 +51,26 @@ export default function Staff() {
         subtitle={`সক্রিয় ${bnDigits(staff.filter((s) => s.status === "active").length)} জন`}
         actions={
           <>
-            <Button variant="primary" onClick={() => setForm({ ...EMPTY })}>
-              <Icon name="plus" className="h-4 w-4" />
-              নতুন যোগ করুন
-            </Button>
+            {canEdit && (
+              <Button variant="primary" onClick={() => setForm({ ...EMPTY })}>
+                <Icon name="plus" className="h-4 w-4" />
+                নতুন যোগ করুন
+              </Button>
+            )}
             <PrintButton />
           </>
         }
       />
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { value: "list", label: "তালিকা" },
-          { value: "salary", label: "বেতন প্রদান" },
-        ]}
-      />
+      {canEdit && canPay && (
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "list", label: "তালিকা" },
+            { value: "salary", label: "বেতন প্রদান" },
+          ]}
+        />
+      )}
       {tab === "list" ? (
         <>
           <div className="no-print mb-3 max-w-sm">
@@ -104,9 +111,11 @@ export default function Staff() {
                       <td>{bnDate(s.joiningDate)}</td>
                       <td className="text-right">{s.salary ? taka(s.salary) : "—"}</td>
                       <td className="no-print text-right">
-                        <Button size="sm" variant="ghost" onClick={() => setForm({ ...EMPTY, ...s, salary: s.salary ? String(s.salary) : "" })}>
-                          এডিট
-                        </Button>
+                        {canEdit && (
+                          <Button size="sm" variant="ghost" onClick={() => setForm({ ...EMPTY, ...s, salary: s.salary ? String(s.salary) : "" })}>
+                            এডিট
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -253,7 +262,7 @@ function StaffForm({ initial, onClose }: { initial: Form; onClose: () => void })
 }
 
 function SalaryTab({ staff }: { staff: StaffT[] }) {
-  const { user } = useApp();
+  const { can } = useApp();
   const transactions = useTable("transactions");
   const { toast } = useUi();
   const [month, setMonth] = useState(thisMonth());
@@ -321,7 +330,7 @@ function SalaryTab({ staff }: { staff: StaffT[] }) {
                     <td className="text-right">{taka(s.salary || 0)}</td>
                     <td className="text-right">{paid ? <span className="font-medium text-brand-800">{taka(paid)}</span> : <span className="text-accent-600">বাকি</span>}</td>
                     <td className="text-right">
-                      {user.role === "admin" || user.role === "accountant" ? (
+                      {can("salary") ? (
                         <Button size="sm" variant={paid ? "secondary" : "primary"} onClick={() => setPay({ staff: s, amount: String(Math.max(0, (s.salary || 0) - paid) || ""), method: "cash", date: todayISO() })}>
                           প্রদান
                         </Button>

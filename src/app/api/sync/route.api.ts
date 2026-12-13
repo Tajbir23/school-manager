@@ -1,3 +1,5 @@
+import { revalidateTag } from "next/cache";
+import { SITE_TAG } from "@/site/data";
 import { bearer, getAccount, verifyToken } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { handle, json, preflight, readJson } from "@/server/http";
@@ -9,6 +11,9 @@ export const maxDuration = 60;
 
 export const OPTIONS = preflight;
 
+/** Tables the public website reads (marks are read live by the result lookup). */
+const WEBSITE_TABLES = new Set(["school", "notices", "staff", "exams", "classes", "students"]);
+
 /** Push local changes. */
 export const POST = handle(async (req) => {
   const accountId = verifyToken(bearer(req));
@@ -18,6 +23,8 @@ export const POST = handle(async (req) => {
   const db = await getDb();
   await getAccount(db, accountId);
   const written = await pushChanges(db, accountId, changes);
+  // Show the new content on the next website visit instead of after the cache expires.
+  if (written > 0 && changes.some((c) => WEBSITE_TABLES.has(c.tbl))) revalidateTag(SITE_TAG, { expire: 0 });
   return json({ ok: true, received: changes.length, written, serverTime: Date.now() });
 });
 

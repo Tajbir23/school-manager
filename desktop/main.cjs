@@ -194,7 +194,7 @@ function setupUpdater() {
   if (!app.isPackaged) return null;
   // Present only when the build was configured with a GitHub repository.
   if (!fs.existsSync(path.join(process.resourcesPath, "app-update.yml"))) return null;
-  // On Linux only the AppImage can replace itself; .deb users update from the download page.
+  // On Linux only the AppImage can replace itself; .deb users install the new .deb by hand.
   if (process.platform === "linux" && !process.env.APPIMAGE) return null;
   const { autoUpdater } = require("electron-updater");
   autoUpdater.autoDownload = true;

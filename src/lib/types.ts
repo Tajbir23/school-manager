@@ -9,7 +9,31 @@ export interface SyncFields {
   dirty: 0 | 1;
 }
 
-export type Role = "admin" | "accountant" | "teacher";
+/** Role id: "admin", "accountant", "teacher" or the id of a custom role (see lib/permissions). */
+export type Role = string;
+
+/** One extra section on the website home page (history, admission info, facilities ...). */
+export interface SiteSection {
+  id: string;
+  title: string;
+  body: string;
+}
+
+/** Public website content, edited in the app under "ওয়েবসাইট". */
+export interface SiteContent {
+  motto: string;
+  about: string;
+  headMessage: string;
+  /** Data URL (JPEG) or "". */
+  headPhoto: string;
+  officeHours: string;
+  mapUrl: string;
+  sections: SiteSection[];
+  showStats: boolean;
+  showNotices: boolean;
+  showTeachers: boolean;
+  showResults: boolean;
+}
 
 export interface School extends SyncFields {
   name: string;
@@ -25,6 +49,8 @@ export interface School extends SyncFields {
   logo: string;
   academicYear: number;
   receiptNote: string;
+  /** Website content (missing on data from older versions). */
+  site?: Partial<SiteContent>;
 }
 
 export interface User extends SyncFields {
@@ -145,6 +171,8 @@ export interface Exam extends SyncFields {
   year: number;
   startDate: string;
   classIds: string[];
+  /** Results can be looked up on the website. */
+  published?: boolean;
 }
 
 export interface Marks extends SyncFields {
@@ -172,6 +200,14 @@ export interface Notice extends SyncFields {
   body: string;
   date: string;
   pinned: boolean;
+  /** Shown on the website notice board. */
+  public?: boolean;
+}
+
+export interface RoleRecord extends SyncFields {
+  name: string;
+  /** Permission keys (lib/permissions). */
+  permissions: string[];
 }
 
 export interface TableTypes {
@@ -188,6 +224,7 @@ export interface TableTypes {
   marks: Marks;
   transactions: Transaction;
   notices: Notice;
+  roles: RoleRecord;
 }
 
 /** What travels over the wire (no local `dirty` flag). */

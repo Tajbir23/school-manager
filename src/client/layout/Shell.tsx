@@ -4,7 +4,7 @@ import { App as CapApp } from "@capacitor/app";
 import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
 import { APP_NAME, APP_VERSION, SOFTWARE_NAME } from "@/lib/constants";
 import { SCHOOL_LOGO } from "@/lib/school";
-import { ACCESS, can, ROLE_LABEL } from "../auth";
+import type { Permission } from "@/lib/permissions";
 import { useApp } from "../context";
 import { Icon } from "../icons";
 import { isAndroid } from "../platform";
@@ -13,7 +13,8 @@ import { cn, Empty, Loading } from "../ui";
 import { SyncBadge } from "./SyncBadge";
 import { UpdateBanner } from "./UpdateBanner";
 
-type Area = keyof typeof ACCESS;
+/** Permission needed to open a page (any one of a list); null = every signed-in user. */
+type Area = Permission | readonly Permission[] | null;
 
 interface RouteDef {
   view: LazyExoticComponent<ComponentType>;
@@ -21,37 +22,43 @@ interface RouteDef {
 }
 
 const ROUTES: Record<string, RouteDef> = {
-  "/": { view: lazy(() => import("../views/Dashboard")), area: "dashboard" },
+  "/": { view: lazy(() => import("../views/Dashboard")), area: null },
   "/students": { view: lazy(() => import("../views/Students")), area: "students" },
   "/students/edit": { view: lazy(() => import("../views/StudentForm")), area: "studentsEdit" },
   "/students/view": { view: lazy(() => import("../views/StudentView")), area: "students" },
   "/students/idcards": { view: lazy(() => import("../views/IdCards")), area: "students" },
-  "/staff": { view: lazy(() => import("../views/Staff")), area: "staff" },
+  "/staff": { view: lazy(() => import("../views/Staff")), area: ["staff", "salary"] },
   "/classes": { view: lazy(() => import("../views/Classes")), area: "classes" },
   "/attendance": { view: lazy(() => import("../views/Attendance")), area: "attendance" },
-  "/fees": { view: lazy(() => import("../views/Fees")), area: "fees" },
+  "/fees": { view: lazy(() => import("../views/Fees")), area: ["fees", "feesManage"] },
   "/fees/receipt": { view: lazy(() => import("../views/Receipt")), area: "fees" },
-  "/exams": { view: lazy(() => import("../views/Exams")), area: "exams" },
+  "/exams": { view: lazy(() => import("../views/Exams")), area: ["exams", "examsManage"] },
   "/exams/marks": { view: lazy(() => import("../views/MarksEntry")), area: "exams" },
-  "/exams/results": { view: lazy(() => import("../views/Results")), area: "exams" },
+  "/exams/results": { view: lazy(() => import("../views/Results")), area: ["exams", "examsManage"] },
   "/accounts": { view: lazy(() => import("../views/Accounts")), area: "accounts" },
-  "/notices": { view: lazy(() => import("../views/Notices")), area: "notices" },
+  "/notices": { view: lazy(() => import("../views/Notices")), area: ["notices", "noticesEdit"] },
   "/reports": { view: lazy(() => import("../views/Reports")), area: "reports" },
+  "/website": { view: lazy(() => import("../views/Website")), area: "website" },
+  "/users": { view: lazy(() => import("../views/Users")), area: "users" },
+  "/downloads": { view: lazy(() => import("../views/Downloads")), area: "downloads" },
   "/settings": { view: lazy(() => import("../views/Settings")), area: "settings" },
-  "/profile": { view: lazy(() => import("../views/Profile")), area: "profile" },
+  "/profile": { view: lazy(() => import("../views/Profile")), area: null },
 };
 
 const NAV: { path: string; label: string; icon: string; area: Area }[] = [
-  { path: "/", label: "ড্যাশবোর্ড", icon: "dashboard", area: "dashboard" },
+  { path: "/", label: "ড্যাশবোর্ড", icon: "dashboard", area: null },
   { path: "/students", label: "শিক্ষার্থী", icon: "students", area: "students" },
   { path: "/attendance", label: "হাজিরা", icon: "attendance", area: "attendance" },
-  { path: "/fees", label: "বেতন ও ফি", icon: "fees", area: "fees" },
-  { path: "/exams", label: "পরীক্ষা ও ফলাফল", icon: "exams", area: "exams" },
-  { path: "/staff", label: "শিক্ষক ও কর্মচারী", icon: "staff", area: "staff" },
+  { path: "/fees", label: "বেতন ও ফি", icon: "fees", area: ["fees", "feesManage"] },
+  { path: "/exams", label: "পরীক্ষা ও ফলাফল", icon: "exams", area: ["exams", "examsManage"] },
+  { path: "/staff", label: "শিক্ষক ও কর্মচারী", icon: "staff", area: ["staff", "salary"] },
   { path: "/accounts", label: "আয়-ব্যয়", icon: "accounts", area: "accounts" },
-  { path: "/notices", label: "নোটিশ", icon: "notices", area: "notices" },
+  { path: "/notices", label: "নোটিশ", icon: "notices", area: ["notices", "noticesEdit"] },
   { path: "/reports", label: "রিপোর্ট", icon: "reports", area: "reports" },
   { path: "/classes", label: "শ্রেণি ও বিষয়", icon: "classes", area: "classes" },
+  { path: "/website", label: "ওয়েবসাইট", icon: "globe", area: "website" },
+  { path: "/users", label: "ইউজার ও ভূমিকা", icon: "key", area: "users" },
+  { path: "/downloads", label: "সফটওয়্যার ডাউনলোড", icon: "download", area: "downloads" },
   { path: "/settings", label: "সেটিংস", icon: "settings", area: "settings" },
 ];
 
@@ -61,7 +68,7 @@ function isActive(current: string, path: string) {
 }
 
 export function Shell() {
-  const { user, school, logout } = useApp();
+  const { user, school, logout, can, roleName } = useApp();
   const route = useRoute();
   // The mobile menu stays open only on the page where it was opened (navigating closes it).
   const [drawerAt, setDrawerAt] = useState<string | null>(null);
@@ -86,9 +93,10 @@ export function Shell() {
     };
   }, []);
 
-  const nav = NAV.filter((n) => can(user.role, n.area));
+  const allowedArea = (area: Area) => area === null || can(area);
+  const nav = NAV.filter((n) => allowedArea(n.area));
   const View = def?.view;
-  const allowed = def ? can(user.role, def.area) : false;
+  const allowed = def ? allowedArea(def.area) : false;
 
   return (
     <div className="min-h-screen md:flex">
@@ -144,7 +152,7 @@ export function Shell() {
           <a href={href("/profile")} className="hidden items-center gap-2 rounded px-2 py-1 text-sm text-ink no-underline hover:bg-brand-50 sm:flex">
             <Icon name="user" className="h-5 w-5 text-brand-700" />
             <span className="max-w-40 truncate">{user.name}</span>
-            <span className="badge bg-brand-100 text-brand-800">{ROLE_LABEL[user.role]}</span>
+            <span className="badge bg-brand-100 text-brand-800">{roleName}</span>
           </a>
           <button type="button" className="btn btn-ghost px-2" onClick={logout} title="লগআউট" aria-label="লগআউট">
             <Icon name="logout" />
@@ -158,7 +166,9 @@ export function Shell() {
                 <a href={href("/")}>ড্যাশবোর্ডে ফিরে যান</a>
               </Empty>
             ) : !allowed ? (
-              <Empty title="এই অংশে প্রবেশের অনুমতি নেই">আপনার ভূমিকা: {ROLE_LABEL[user.role]}</Empty>
+              <Empty title="এই অংশে প্রবেশের অনুমতি নেই">
+                আপনার ভূমিকা: {roleName}। অনুমতির জন্য অ্যাডমিনের সাথে যোগাযোগ করুন।
+              </Empty>
             ) : (
               <View key={route.path} />
             )}

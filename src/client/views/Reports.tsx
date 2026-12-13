@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { BN_MONTHS, bnDigits, taka } from "@/lib/bn";
-import { can } from "../auth";
 import { useApp } from "../context";
 import { useClasses, useTable } from "../hooks";
 import { PrintButton, PrintHeader } from "../print";
@@ -10,13 +9,13 @@ import { href } from "../router";
 import { Card, Loading, PageHeader, Select } from "../ui";
 
 export default function Reports() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const [year, setYear] = useState(school?.academicYear || new Date().getFullYear());
   const payments = useTable("payments");
   const transactions = useTable("transactions");
   const students = useTable("students");
   const classes = useClasses();
-  const money = can(user.role, "fees");
+  const money = can("fees");
 
   const monthly = useMemo(() => {
     if (!payments || !transactions) return null;
@@ -45,12 +44,12 @@ export default function Reports() {
   const links = [
     { to: "/students", label: "শিক্ষার্থী তালিকা (শ্রেণিভিত্তিক)", show: true },
     { to: "/students/idcards", label: "আইডি কার্ড", show: true },
-    { to: "/attendance?tab=report", label: "মাসিক হাজিরা শিট", show: can(user.role, "attendance") },
-    { to: "/exams", label: "টেবুলেশন শিট ও মার্কশিট", show: can(user.role, "exams") },
+    { to: "/attendance?tab=report", label: "মাসিক হাজিরা শিট", show: can("attendance") },
+    { to: "/exams", label: "টেবুলেশন শিট ও মার্কশিট", show: can(["exams", "examsManage"]) },
     { to: "/fees?tab=payments", label: "দৈনিক/মাসিক আদায় রিপোর্ট", show: money },
     { to: "/fees?tab=dues", label: "বকেয়া তালিকা", show: money },
-    { to: "/accounts", label: "মাসিক আয়-ব্যয় বিবরণী", show: can(user.role, "accounts") },
-    { to: "/staff", label: "শিক্ষক-কর্মচারী তালিকা ও বেতন", show: can(user.role, "staff") },
+    { to: "/accounts", label: "মাসিক আয়-ব্যয় বিবরণী", show: can("accounts") },
+    { to: "/staff", label: "শিক্ষক-কর্মচারী তালিকা ও বেতন", show: can(["staff", "salary"]) },
   ].filter((l) => l.show);
 
   const totalStudents = census.reduce((a, r) => a + r.total, 0);

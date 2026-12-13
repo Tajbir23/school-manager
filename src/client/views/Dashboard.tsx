@@ -2,14 +2,13 @@
 
 import { useMemo } from "react";
 import { bnDate, bnDateLong, bnDigits, bnNumber, taka, thisMonth, todayISO } from "@/lib/bn";
-import { can } from "../auth";
 import { useApp } from "../context";
 import { useClassMap, useTable } from "../hooks";
 import { href } from "../router";
 import { Card, Empty, Loading, Stat } from "../ui";
 
 export default function Dashboard() {
-  const { user, school } = useApp();
+  const { user, school, can } = useApp();
   const students = useTable("students");
   const staff = useTable("staff");
   const attendance = useTable("attendance");
@@ -83,7 +82,7 @@ export default function Dashboard() {
           sub={stats.marked ? `${bnDigits(stats.present)} / ${bnDigits(stats.marked)} জন` : "আজ হাজিরা নেওয়া হয়নি"}
           tone="gold"
         />
-        {can(user.role, "fees") ? (
+        {can("fees") ? (
           <>
             <Stat label="আজকের আদায়" value={taka(stats.todayCollection)} tone="brand" />
             <Stat label="এ মাসের আদায়" value={taka(stats.monthCollection)} sub={`এ মাসে ব্যয় ${taka(stats.monthExpense)}`} tone="accent" />
@@ -118,7 +117,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        {can(user.role, "fees") && (
+        {can("fees") && (
           <Card title="সাম্প্রতিক আদায়" className="lg:col-span-1" bodyClassName="p-0" actions={<a href={href("/fees", { tab: "payments" })} className="text-sm">সব দেখুন</a>}>
             {recentPayments.length === 0 ? (
               <div className="p-4">
@@ -168,7 +167,7 @@ export default function Dashboard() {
           { to: "/students/edit", label: "নতুন শিক্ষার্থী", area: "studentsEdit" as const },
           { to: "/exams", label: "পরীক্ষার নম্বর", area: "exams" as const },
         ]
-          .filter((q) => can(user.role, q.area))
+          .filter((q) => can(q.area))
           .map((q) => (
             <a key={q.to} href={href(q.to)} className="card px-4 py-3 text-center font-medium text-brand-800 no-underline hover:border-brand-400 hover:bg-brand-50">
               {q.label}

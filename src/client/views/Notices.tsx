@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { bnDate, bnDateLong, todayISO } from "@/lib/bn";
 import type { Notice } from "@/lib/types";
-import { can } from "../auth";
 import { useApp } from "../context";
 import { useTable } from "../hooks";
 import { Icon } from "../icons";
@@ -12,12 +11,12 @@ import { remove, save } from "../repo";
 import { Button, Checkbox, Empty, Field, Input, Loading, Modal, PageHeader, Textarea, cn, useUi } from "../ui";
 
 export default function Notices() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const notices = useTable("notices");
   const [edit, setEdit] = useState<Partial<Notice> | null>(null);
   const [printing, setPrinting] = useState<string | null>(null);
   const { toast, confirm } = useUi();
-  const canEdit = can(user.role, "noticesEdit");
+  const canEdit = can("noticesEdit");
 
   if (!notices) return <Loading />;
   const list = notices.slice().sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
@@ -25,7 +24,7 @@ export default function Notices() {
   async function submit() {
     if (!edit) return;
     if (!edit.title?.trim()) return toast("শিরোনাম দিন", "error");
-    await save("notices", { id: edit.id, title: edit.title.trim(), body: (edit.body ?? "").trim(), date: edit.date || todayISO(), pinned: !!edit.pinned });
+    await save("notices", { id: edit.id, title: edit.title.trim(), body: (edit.body ?? "").trim(), date: edit.date || todayISO(), pinned: !!edit.pinned, public: !!edit.public });
     setEdit(null);
     toast("নোটিশ সংরক্ষণ হয়েছে");
   }
@@ -41,7 +40,7 @@ export default function Notices() {
         title="নোটিশ বোর্ড"
         actions={
           canEdit && (
-            <Button variant="primary" onClick={() => setEdit({ date: todayISO(), pinned: false, title: "", body: "" })}>
+            <Button variant="primary" onClick={() => setEdit({ date: todayISO(), pinned: false, public: true, title: "", body: "" })}>
               <Icon name="plus" className="h-4 w-4" />
               নতুন নোটিশ
             </Button>
@@ -60,6 +59,7 @@ export default function Notices() {
                   <h2 className="text-lg">
                     {n.pinned && <span className="badge no-print mr-2 bg-accent-500 text-white">জরুরি</span>}
                     {n.title}
+                    {n.public && <span className="badge no-print ml-2 bg-brand-100 align-middle text-xs text-brand-800">ওয়েবসাইটে</span>}
                   </h2>
                   <p className="text-xs text-muted">তারিখ: {printing === n.id ? bnDateLong(n.date) : bnDate(n.date)}</p>
                 </div>
@@ -127,6 +127,7 @@ export default function Notices() {
               <Textarea rows={8} value={edit.body ?? ""} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />
             </Field>
             <Checkbox label="জরুরি / উপরে পিন করে রাখুন" checked={!!edit.pinned} onChange={(v) => setEdit({ ...edit, pinned: v })} />
+            <Checkbox label="স্কুলের ওয়েবসাইটের নোটিশ বোর্ডে দেখান (সবাই দেখতে পাবে)" checked={!!edit.public} onChange={(v) => setEdit({ ...edit, public: v })} />
           </div>
         )}
       </Modal>

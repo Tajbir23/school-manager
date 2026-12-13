@@ -5,7 +5,6 @@ import { useMemo } from "react";
 import { ageOn, bnDate, bnDigits, bnMonth, taka, thisMonth } from "@/lib/bn";
 import { dueMonths } from "@/lib/fees";
 import { computeResult } from "@/lib/grading";
-import { can } from "../auth";
 import { useApp } from "../context";
 import { getDb } from "../db";
 import { useClassMap, useRecord, useSubjects, useTable } from "../hooks";
@@ -15,7 +14,7 @@ import { Card, Empty, Loading, PageHeader } from "../ui";
 import { Avatar } from "./Students";
 
 export default function StudentView() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const { query } = useRoute();
   const id = query.get("id");
   const s = useRecord("students", id);
@@ -85,12 +84,12 @@ export default function StudentView() {
         subtitle={`${cls?.name ?? ""} · রোল ${s.roll ? bnDigits(s.roll) : "—"}`}
         actions={
           <>
-            {can(user.role, "fees") && (
+            {can("fees") && (
               <a href={href("/fees", { student: s.id })} className="btn btn-primary no-underline">
                 বেতন আদায়
               </a>
             )}
-            {can(user.role, "studentsEdit") && (
+            {can("studentsEdit") && (
               <a href={href("/students/edit", { id: s.id })} className="btn btn-secondary no-underline">
                 এডিট
               </a>
@@ -147,7 +146,7 @@ export default function StudentView() {
               </p>
             </Card>
           )}
-          {can(user.role, "fees") && (
+          {can("fees") && (
             <Card title={`বকেয়া (${bnDigits(year)})`}>
               {dues.length === 0 ? (
                 <p className="text-sm text-brand-800">কোনো বকেয়া নেই ✓</p>
@@ -168,7 +167,7 @@ export default function StudentView() {
           )}
         </div>
 
-        {can(user.role, "fees") && (
+        {can("fees") && (
           <Card title="পেমেন্ট ইতিহাস" className="no-print lg:col-span-2" bodyClassName="p-0 overflow-x-auto">
             {payments.length === 0 ? (
               <div className="p-4">

@@ -1,11 +1,12 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ADMIN_ROLE_ID, hasPermission, permissionsFor, resolveRoles, roleName, type Permission } from "@/lib/permissions";
 import { readSession, writeSession } from "./auth";
 import { AppContext } from "./context";
 import { getDb } from "./db";
-import { useRecord, useSchool } from "./hooks";
+import { useRecord, useSchool, useTable } from "./hooks";
 import { Shell } from "./layout/Shell";
 import { getSyncEngine } from "./sync";
 import { Loading, UiProvider } from "./ui";
@@ -64,13 +65,23 @@ function Gate() {
   const school = useSchool();
   const [sessionUserId, setSessionUserId] = useState<string | null>(() => readSession()?.userId ?? null);
   const user = useRecord("users", sessionUserId);
+  const roleRecords = useTable("roles");
+  const roles = useMemo(() => resolveRoles(roleRecords), [roleRecords]);
+  const access = useMemo(() => {
+    const perms = permissionsFor(user?.role, roles);
+    return {
+      roleName: roleName(user?.role, roles),
+      isAdmin: user?.role === ADMIN_ROLE_ID,
+      can: (need: Permission | readonly Permission[]) => hasPermission(perms, need),
+    };
+  }, [user?.role, roles]);
 
   const logout = useCallback(() => {
     writeSession(null);
     setSessionUserId(null);
   }, []);
 
-  if (userCount === undefined || school === undefined) return <Loading />;
+  if (userCount === undefined || school === undefined || roleRecords === undefined) return <Loading />;
   if (userCount === 0) {
     return (
       <Setup
@@ -86,7 +97,7 @@ function Gate() {
   }
   if (user === undefined) return <Loading />;
   return (
-    <AppContext.Provider value={{ user, school, logout }}>
+    <AppContext.Provider value={{ user, school, logout, roles, ...access }}>
       <Shell />
     </AppContext.Provider>
   );

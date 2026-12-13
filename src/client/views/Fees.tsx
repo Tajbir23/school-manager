@@ -21,19 +21,23 @@ type Tab = "collect" | "payments" | "dues" | "heads";
 
 export default function Fees() {
   const { query } = useRoute();
-  const tab = (query.get("tab") as Tab) || "collect";
+  const { can } = useApp();
+  const items = [
+    { value: "collect" as const, label: "আদায় করুন", show: can("fees") },
+    { value: "payments" as const, label: "আদায়ের তালিকা", show: can("fees") },
+    { value: "dues" as const, label: "বকেয়া তালিকা", show: can("fees") },
+    { value: "heads" as const, label: "ফি নির্ধারণ", show: can("feesManage") },
+  ].filter((i) => i.show);
+  const first = items[0]?.value ?? "collect";
+  const asked = query.get("tab") as Tab | null;
+  const tab: Tab = asked && items.some((i) => i.value === asked) ? asked : first;
   return (
     <div>
       <PageHeader title="বেতন ও ফি" subtitle="আদায়, রসিদ, বকেয়া তালিকা ও ফি নির্ধারণ" actions={tab === "payments" || tab === "dues" ? <PrintButton /> : undefined} />
       <Tabs
         value={tab}
-        onChange={(v) => navigate("/fees", v === "collect" ? {} : { tab: v }, true)}
-        items={[
-          { value: "collect", label: "আদায় করুন" },
-          { value: "payments", label: "আদায়ের তালিকা" },
-          { value: "dues", label: "বকেয়া তালিকা" },
-          { value: "heads", label: "ফি নির্ধারণ" },
-        ]}
+        onChange={(v) => navigate("/fees", v === first ? {} : { tab: v }, true)}
+        items={items}
       />
       {tab === "collect" && <Collect />}
       {tab === "payments" && <Payments />}
@@ -361,7 +365,7 @@ function CollectFor({ studentId }: { studentId: string }) {
 /* ------------------------------ Payments ------------------------------ */
 
 function Payments() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const { query } = useRoute();
   const { toast, confirm } = useUi();
   const from = query.get("from") || todayISO();
@@ -457,7 +461,7 @@ function Payments() {
                     <td className="text-xs">{p.items.map((i) => (i.month ? `${i.headName} (${bnMonth(i.month)})` : i.headName)).join(", ")}</td>
                     <td className="text-right font-medium">{taka(p.total)}</td>
                     <td className="no-print text-right">
-                      {user.role === "admin" && (
+                      {can("feesCancel") && (
                         <Button size="sm" variant="ghost" className="text-accent-600" onClick={() => void del(p.id, p.receiptNo)}>
                           বাতিল
                         </Button>

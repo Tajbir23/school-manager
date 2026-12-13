@@ -23,7 +23,7 @@ interface ExamForm {
 }
 
 export default function Exams() {
-  const { user, school } = useApp();
+  const { school, can } = useApp();
   const exams = useTable("exams");
   const classes = useClasses();
   const classMap = useClassMap();
@@ -69,7 +69,24 @@ export default function Exams() {
     toast("মুছে ফেলা হয়েছে");
   }
 
-  const canManage = user.role === "admin";
+  const canManage = can("examsManage");
+  const canMarks = can("exams");
+
+  async function togglePublish(e: Exam) {
+    const next = !e.published;
+    const ok = await confirm(
+      next
+        ? { title: "ফলাফল প্রকাশ করবেন?", message: `${e.name} (${bnDigits(e.year)}) — শিক্ষার্থীরা ওয়েবসাইটে রোল ও আইডি দিয়ে নিজের ফলাফল দেখতে পারবে। নম্বর পরে বদলালে ওয়েবসাইটেও বদলে যাবে।`, confirmLabel: "প্রকাশ করুন" }
+        : { title: "প্রকাশ বন্ধ করবেন?", message: `${e.name}-এর ফলাফল আর ওয়েবসাইটে দেখা যাবে না।`, confirmLabel: "বন্ধ করুন", danger: true },
+    );
+    if (!ok) return;
+    try {
+      await save("exams", { id: e.id, published: next });
+      toast(next ? "ফলাফল প্রকাশ করা হয়েছে — ক্লাউডে ব্যাকআপ হলে ওয়েবসাইটে দেখা যাবে" : "প্রকাশ বন্ধ করা হয়েছে");
+    } catch (err) {
+      toast(errorText(err), "error");
+    }
+  }
 
   return (
     <div>
@@ -102,14 +119,22 @@ export default function Exams() {
                     {e.startDate && ` · শুরু ${bnDate(e.startDate)}`}
                   </p>
                 </div>
-                {canManage && (
-                  <div className="flex gap-2">
+                {(canManage || e.published) && (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {e.published && <span className="badge bg-brand-100 text-brand-800">ওয়েবসাইটে প্রকাশিত</span>}
+                    {canManage && (
+                      <>
+                    <Button size="sm" variant={e.published ? "secondary" : "primary"} onClick={() => void togglePublish(e)}>
+                      {e.published ? "প্রকাশ বন্ধ" : "ফলাফল প্রকাশ"}
+                    </Button>
                     <Button size="sm" onClick={() => setEdit({ id: e.id, name: e.name, year: String(e.year), startDate: e.startDate, classIds: e.classIds })}>
                       এডিট
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => void del(e)}>
                       মুছুন
                     </Button>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -125,9 +150,11 @@ export default function Exams() {
                           <td className="font-medium">{c.name}</td>
                           <td className="text-sm text-muted">{bnDigits(markCounts.get(`${e.id}|${c.id}`) ?? 0)} জনের নম্বর দেওয়া হয়েছে</td>
                           <td className="text-right whitespace-nowrap">
-                            <a href={href("/exams/marks", { exam: e.id, class: c.id })} className="btn btn-sm btn-primary mr-2 no-underline">
-                              নম্বর দিন
-                            </a>
+                            {canMarks && (
+                              <a href={href("/exams/marks", { exam: e.id, class: c.id })} className="btn btn-sm btn-primary mr-2 no-underline">
+                                নম্বর দিন
+                              </a>
+                            )}
                             <a href={href("/exams/results", { exam: e.id, class: c.id })} className="btn btn-sm btn-secondary no-underline">
                               ফলাফল
                             </a>
